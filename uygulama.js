@@ -1,16 +1,84 @@
 const FIREBASE_URL = "https://GERCEK_FIREBASE_DATABASE_URL.firebaseio.com";
-const YEREL_ANAHTAR = "ms124_panel_kayit_v2";
+const YEREL_ANAHTAR = "ms124_panel_kayit_v3";
 
 const AKTIF_SITE_URL = "https://kampanyanaliz.netlify.app/";
 
 const baslangicVerisi = {
-  kampanyalar: [],
+  kampanyalar: [
+    {
+      id: 101,
+      ad: "Google Arama Ağı - Ana Kampanya",
+      kanal: "Google Ads",
+      hedefUrl: AKTIF_SITE_URL,
+      model: "CPC",
+      gosterim: 0,
+      tiklanma: 0,
+      maliyet: 0,
+      gelir: 0
+    },
+    {
+      id: 102,
+      ad: "Yerel Haber Sitesi 728x90 Banner",
+      kanal: "Banner Reklam",
+      hedefUrl: AKTIF_SITE_URL,
+      model: "CPM",
+      gosterim: 0,
+      tiklanma: 0,
+      maliyet: 0,
+      gelir: 0
+    },
+    {
+      id: 103,
+      ad: "Blog Tanıtım Yazısı Text Link",
+      kanal: "Text Link",
+      hedefUrl: AKTIF_SITE_URL,
+      model: "CPC",
+      gosterim: 0,
+      tiklanma: 0,
+      maliyet: 0,
+      gelir: 0
+    },
+    {
+      id: 104,
+      ad: "YouTube 15sn Tanıtım Videosu",
+      kanal: "Video Reklam",
+      hedefUrl: AKTIF_SITE_URL,
+      model: "CPM",
+      gosterim: 0,
+      tiklanma: 0,
+      maliyet: 0,
+      gelir: 0
+    },
+    {
+      id: 105,
+      ad: "Broşür ve Katalog QR Yönlendirme",
+      kanal: "QR Code",
+      hedefUrl: AKTIF_SITE_URL,
+      model: "CPA",
+      gosterim: 0,
+      tiklanma: 0,
+      maliyet: 0,
+      gelir: 0
+    },
+    {
+      id: 106,
+      ad: "Referans ve Satış Ortaklığı Linki",
+      kanal: "Satış Ortaklığı",
+      hedefUrl: AKTIF_SITE_URL,
+      model: "CPA",
+      gosterim: 0,
+      tiklanma: 0,
+      maliyet: 0,
+      gelir: 0
+    }
+  ],
   loglar: [],
   ekstraDonusum: 0
 };
 
 try {
   localStorage.removeItem("ms124_panel_kayit_v1");
+  localStorage.removeItem("ms124_panel_kayit_v2");
 } catch (e) {}
 
 let veriDurumu = yerelOku();
