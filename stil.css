@@ -1,0 +1,26 @@
+body {
+  background-color: #f4f6f9;
+  color: #212529;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+.cizgi-mavi {
+  border-left: 4px solid #0d6efd !important;
+}
+
+.cizgi-turkuaz {
+  border-left: 4px solid #0dcaf0 !important;
+}
+
+.cizgi-sari {
+  border-left: 4px solid #ffc107 !important;
+}
+
+.cizgi-yesil {
+  border-left: 4px solid #198754 !important;
+}
+
+.table th,
+.table td {
+  white-space: nowrap;
+}

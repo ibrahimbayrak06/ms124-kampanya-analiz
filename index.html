@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Kampanya ve Dijital Reklam Performans Sistemi | MS124</title>
+  <meta name="description" content="Google AdWords, Banner, Text Link, Video Reklamları, QR Code, SEO süreçleri ve ROI performans analizlerinin yönetildiği web tabanlı raporlama uygulaması.">
+  <meta name="keywords" content="dijital reklamcılık, google ads, roi hesaplama, seo prosesleri, satış ortaklığı, etkiler hiyerarşisi">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="stil.css">
+</head>
+<body>
+
+  <!-- Takip Linki Yönlendirme Ekranı -->
+  <div id="yonlendirmeEkrani" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-white d-flex flex-column justify-content-center align-items-center" style="z-index: 9999;">
+    <div class="spinner-border text-primary mb-3" role="status"></div>
+    <h5 class="fw-bold">Kampanya Bağlantısı Doğrulanıyor</h5>
+    <p id="yonlendirmeMesaj" class="text-muted small">Tıklama kaydı oluşturuldu, hedef sayfaya yönlendiriliyorsunuz...</p>
+  </div>
+
+  <!-- Üst Menü -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark border-bottom">
+    <div class="container">
+      <a class="navbar-brand fw-semibold" href="#">MS124 Kampanya Analiz</a>
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#ustMenu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+      <div class="collapse navbar-collapse" id="ustMenu">
+        <ul class="navbar-nav ms-auto mb-2 mb-lg-0 small">
+          <li class="nav-item"><a class="nav-link" href="#ozet">Genel Durum</a></li>
+          <li class="nav-item"><a class="nav-link" href="#kanallar">Reklam Kanalları</a></li>
+          <li class="nav-item"><a class="nav-link" href="#araclar">Link, QR &amp; Banner Üretici</a></li>
+          <li class="nav-item"><a class="nav-link" href="#simulasyon">ROI &amp; Etkiler Hiyerarşisi</a></li>
+          <li class="nav-item"><a class="nav-link" href="#loglar">Canlı Trafik</a></li>
+          <li class="nav-item"><a class="nav-link text-info" href="#basvuru">Analiz Talebi</a></li>
+        </ul>
+      </div>
+    </div>
+  </nav>
+
+  <div class="container my-4">
+
+    <!-- Bildirim Alanı -->
+    <div id="bildirimAlani" class="alert alert-success d-none" role="alert"></div>
+
+    <!-- Üst Başlık ve Kontrol Butonları -->
+    <div id="ozet" class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+      <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <h1 class="h4 mb-0 fw-bold">Dijital Reklam Performans ve ROI Raporlama Paneli</h1>
+          <span id="veritabaniDurum" class="badge bg-secondary">Yerel Kayıt Aktif</span>
+        </div>
+        <p class="text-muted small mb-0 mt-1">Mecra bazlı tıklanma, dönüşüm maliyeti ve yatırım getirisi ölçümleme arayüzü</p>
+      </div>
+      <div class="d-flex gap-2">
+        <button id="btnYenile" class="btn btn-outline-primary btn-sm">Verileri Güncelle</button>
+        <button id="btnCsv" class="btn btn-outline-secondary btn-sm">CSV Rapor İndir</button>
+        <button id="btnSifirla" class="btn btn-outline-danger btn-sm">Sıfırla</button>
+      </div>
+    </div>
+
+    <!-- Özet Kartlar -->
+    <div class="row g-3 mb-4">
+      <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100 cizgi-mavi">
+          <div class="card-body">
+            <div class="text-muted small fw-semibold">Toplam Gösterim</div>
+            <div id="kartGosterim" class="fs-4 fw-bold mt-1">0</div>
+            <div class="text-muted small mt-1">Tüm aktif mecralar</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100 cizgi-turkuaz">
+          <div class="card-body">
+            <div class="text-muted small fw-semibold">Toplam Tıklanma</div>
+            <div id="kartTiklanma" class="fs-4 fw-bold mt-1">0</div>
+            <div class="text-muted small mt-1">Ortalama CTR: <strong id="kartCtr">%0</strong></div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100 cizgi-sari">
+          <div class="card-body">
+            <div class="text-muted small fw-semibold">Reklam Maliyeti</div>
+            <div id="kartMaliyet" class="fs-4 fw-bold mt-1">0 TL</div>
+            <div class="text-muted small mt-1">Toplam harcama bütçesi</div>
+          </div>
+        </div>
+      </div>
+      <div class="col-6 col-lg-3">
+        <div class="card border-0 shadow-sm h-100 cizgi-yesil">
+          <div class="card-body">
+            <div class="text-muted small fw-semibold">Net ROI (Yatırım Getirisi)</div>
+            <div id="kartRoi" class="fs-4 fw-bold text-success mt-1">%0</div>
+            <div class="text-muted small mt-1">Gelir: <strong id="kartGelir">0 TL</strong> | Dönüşüm: <strong id="kartDonusum">0</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Grafikler -->
+    <div class="row g-3 mb-4">
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white py-2">
+            <h2 class="h6 fw-bold mb-0">Kanallara Göre Maliyet ve Gelir Karşılaştırması (TL)</h2>
+          </div>
+          <div class="card-body">
+            <canvas id="kanalGrafik" height="130"></canvas>
+          </div>
+        </div>
+      </div>
+      <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white py-2">
+            <h2 class="h6 fw-bold mb-0">Mecralara Göre Tıklanma Dağılımı</h2>
+          </div>
+          <div class="card-body d-flex justify-content-center align-items-center">
+            <div style="max-width: 240px; width: 100%;">
+              <canvas id="roiGrafik"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Kampanya Ekleme ve Performans Tablosu -->
+    <div id="kanallar" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h6 fw-bold mb-0">Reklam Kanalları Yönetimi ve Performans Ölçümlemesi</h2>
+        <div class="d-flex align-items-center gap-2">
+          <label for="filtreKanal" class="small text-muted mb-0 text-nowrap">Mecra Filtresi:</label>
+          <select id="filtreKanal" class="form-select form-select-sm">
+            <option value="TUMU">Tüm Reklam Türleri</option>
+            <option value="Google AdWords">Google AdWords</option>
+            <option value="Banner Reklam">Banner Reklam</option>
+            <option value="Text Link">Text Link</option>
+            <option value="Video Reklam">Video Reklam</option>
+            <option value="QR Code">QR Code</option>
+            <option value="Satış Ortaklığı">Satış Ortaklığı</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card-body">
+        <!-- Yeni Kampanya Ekleme Formu -->
+        <form id="yeniKampanyaForm" class="row g-2 align-items-end bg-light p-3 rounded border mb-3">
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Kampanya Adı</label>
+            <input type="text" id="inpAd" class="form-control form-control-sm" placeholder="Örn: Google Arama Ağı" required>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Reklam Türü</label>
+            <select id="inpKanal" class="form-select form-select-sm" required>
+              <option value="Google AdWords">Google AdWords</option>
+              <option value="Banner Reklam">Banner Reklam</option>
+              <option value="Text Link">Text Link</option>
+              <option value="Video Reklam">Video Reklam</option>
+              <option value="QR Code">QR Code</option>
+              <option value="Satış Ortaklığı">Satış Ortaklığı</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label small fw-semibold mb-1">Hedef Yönlendirme URL</label>
+            <input type="url" id="inpHedef" class="form-control form-control-sm" placeholder="https://...">
+          </div>
+          <div class="col-md-1">
+            <label class="form-label small fw-semibold mb-1">Model</label>
+            <select id="inpModel" class="form-select form-select-sm">
+              <option value="CPC">CPC</option>
+              <option value="CPM">CPM</option>
+              <option value="CPA">CPA</option>
+            </select>
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="form-label small fw-semibold mb-1">Gösterim</label>
+            <input type="number" id="inpGosterim" class="form-control form-control-sm" min="0" value="100" required>
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="form-label small fw-semibold mb-1">Tıklanma</label>
+            <input type="number" id="inpTiklanma" class="form-control form-control-sm" min="0" value="0" required>
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="form-label small fw-semibold mb-1">Maliyet (TL)</label>
+            <input type="number" id="inpMaliyet" class="form-control form-control-sm" min="1" step="0.01" value="150" required>
+          </div>
+          <div class="col-6 col-md-1">
+            <label class="form-label small fw-semibold mb-1">Gelir (TL)</label>
+            <input type="number" id="inpGelir" class="form-control form-control-sm" min="0" step="0.01" value="400" required>
+          </div>
+          <div class="col-md-1">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Ekle</button>
+          </div>
+        </form>
+
+        <!-- Performans Tablosu -->
+        <div class="table-responsive">
+          <table class="table table-hover table-bordered align-middle small mb-0">
+            <thead class="table-light">
+              <tr>
+                <th>Kampanya Adı</th>
+                <th>Reklam Türü</th>
+                <th>Model</th>
+                <th>Gösterim</th>
+                <th>Tıklanma</th>
+                <th>CTR (%)</th>
+                <th>CPC (TL)</th>
+                <th>Maliyet</th>
+                <th>Gelir</th>
+                <th>ROI (%)</th>
+                <th>Durum</th>
+                <th class="text-center">İşlemler</th>
+              </tr>
+            </thead>
+            <tbody id="kampanyaTablo"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Takip Linki, QR Code, Banner ve Text Link Üretici -->
+    <div id="araclar" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3">
+        <h2 class="h6 fw-bold mb-0">Kampanya Takip Linki, QR Code, Banner ve Text Link Kod Üretici</h2>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 align-items-center">
+          <div class="col-lg-8">
+            <div class="mb-2">
+              <label class="form-label small fw-semibold mb-1">Kod Üretilecek Kampanyayı Seçin</label>
+              <select id="aracKampanyaSec" class="form-select form-select-sm"></select>
+            </div>
+            <div class="mb-2">
+              <label class="form-label small fw-semibold mb-1">Gerçek Tıklama Sayacı ve Google Ads Hedef Bağlantısı</label>
+              <div class="input-group input-group-sm">
+                <input type="text" id="aracTakipLink" class="form-control" readonly>
+                <button id="btnKopyalaLink" class="btn btn-primary" type="button">Bağlantıyı Kopyala</button>
+              </div>
+              <div class="form-text small">Bu bağlantıya tıklandığında sistem tıklamayı veritabanına kaydeder ve hedef adrese yönlendirir.</div>
+            </div>
+            <div class="row g-2 mt-1">
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Banner HTML Yerleştirme Kodu</label>
+                <textarea id="aracBannerKod" class="form-control form-control-sm font-monospace" rows="2" readonly></textarea>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label small fw-semibold mb-1">Text Link (Satış Ortaklığı) HTML Kodu</label>
+                <textarea id="aracTextKod" class="form-control form-control-sm font-monospace" rows="2" readonly></textarea>
+              </div>
+            </div>
+          </div>
+          <div class="col-lg-4 text-center">
+            <div class="p-3 bg-light rounded border">
+              <img id="aracQrImg" src="" alt="Kampanya QR Kodu" width="130" height="130" class="bg-white p-1 border rounded mb-2">
+              <div class="small text-muted">Seçili kampanyanın takip linkine ait anlık QR kod.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ROI Simülatörü, Etkiler Hiyerarşisi ve SEO -->
+    <div id="simulasyon" class="row g-3 mb-4">
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white py-2">
+            <h2 class="h6 fw-bold mb-0">Reklam Satın Alma &amp; ROI Hesaplayıcı</h2>
+          </div>
+          <div class="card-body">
+            <div class="row g-2 mb-3">
+              <div class="col-6">
+                <label class="form-label small fw-semibold mb-1">Bütçe (TL)</label>
+                <input type="number" id="simButce" class="form-control form-control-sm" value="1500" min="50">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold mb-1">Tahmini CPC (TL)</label>
+                <input type="number" id="simCpc" class="form-control form-control-sm" value="3.5" min="0.1" step="0.1">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold mb-1">Dönüşüm (%)</label>
+                <input type="number" id="simCr" class="form-control form-control-sm" value="3.5" min="0.1" step="0.1">
+              </div>
+              <div class="col-6">
+                <label class="form-label small fw-semibold mb-1">Sepet Tutarı (TL)</label>
+                <input type="number" id="simSepet" class="form-control form-control-sm" value="400" min="10">
+              </div>
+            </div>
+            <div class="row g-2 text-center small">
+              <div class="col-6">
+                <div class="p-2 bg-light rounded border">
+                  <div class="text-muted">Tahmini Tıklama</div>
+                  <div id="outTiklama" class="fw-bold fs-6">0</div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-2 bg-light rounded border">
+                  <div class="text-muted">Tahmini Satış</div>
+                  <div id="outSatis" class="fw-bold fs-6">0</div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-2 bg-light rounded border">
+                  <div class="text-muted">Tahmini Gelir</div>
+                  <div id="outCiro" class="fw-bold fs-6">0 TL</div>
+                </div>
+              </div>
+              <div class="col-6">
+                <div class="p-2 bg-success-subtle rounded border border-success-subtle">
+                  <div class="text-success">Beklenen ROI</div>
+                  <div id="outRoi" class="fw-bold fs-6 text-success">%0</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white py-2">
+            <h2 class="h6 fw-bold mb-0">Etkiler Hiyerarşisi Modeli</h2>
+          </div>
+          <div class="card-body">
+            <p class="text-muted small mb-2">Gösterimden satın almaya dönüşüm aşamaları:</p>
+            <div id="hiyerarsiListe" class="d-flex flex-column gap-2"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm h-100">
+          <div class="card-header bg-white py-2 d-flex justify-content-between align-items-center">
+            <h2 class="h6 fw-bold mb-0">SEO Prosesleri Kontrolü</h2>
+            <span id="seoSkorBadge" class="badge bg-success">%100</span>
+          </div>
+          <div class="card-body small">
+            <div class="progress mb-3" style="height: 7px;">
+              <div id="seoProgress" class="progress-bar bg-success" style="width: 100%"></div>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input seo-item" type="checkbox" id="s1" checked>
+              <label class="form-check-label" for="s1">Title ve Meta Description etiketleri tanımlı</label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input seo-item" type="checkbox" id="s2" checked>
+              <label class="form-check-label" for="s2">Semantik H1-H2 başlık yapısı kuruldu</label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input seo-item" type="checkbox" id="s3" checked>
+              <label class="form-check-label" for="s3">Mobil uyumlu (Responsive) açılış sayfası</label>
+            </div>
+            <div class="form-check mb-2">
+              <input class="form-check-input seo-item" type="checkbox" id="s4" checked>
+              <label class="form-check-label" for="s4">HTTPS protokolü ve temiz URL yapısı aktif</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input seo-item" type="checkbox" id="s5" checked>
+              <label class="form-check-label" for="s5">UTM ve GCLID dönüşüm izleme aktif</label>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Canlı Ziyaretçi ve Trafik Kayıtları -->
+    <div id="loglar" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h6 fw-bold mb-0">Canlı Trafik, Google Ads ve Dönüşüm Kayıtları</h2>
+        <span class="badge bg-light text-dark border">Son İşlemler</span>
+      </div>
+      <div class="card-body">
+        <div class="table-responsive">
+          <table class="table table-sm table-striped align-middle small mb-0">
+            <thead>
+              <tr>
+                <th>Tarih / Saat</th>
+                <th>Trafik Kaynağı</th>
+                <th>İlgili Kampanya</th>
+                <th>Cihaz</th>
+                <th>Kayıt Türü</th>
+              </tr>
+            </thead>
+            <tbody id="logTablo"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dönüşüm (Lead) Başvuru Formu -->
+    <div id="basvuru" class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3">
+        <h2 class="h6 fw-bold mb-0">Dijital Reklam ve Kampanya Analizi Başvuru Formu</h2>
+      </div>
+      <div class="card-body">
+        <p class="text-muted small">İşletmeniz için reklam performans ve ROI analizi talep etmek üzere formu doldurabilirsiniz.</p>
+        <form id="donusumForm" class="row g-2">
+          <div class="col-md-3">
+            <input type="text" id="frmAd" class="form-control form-control-sm" placeholder="Adınız Soyadınız" required>
+          </div>
+          <div class="col-md-3">
+            <input type="text" id="frmSirket" class="form-control form-control-sm" placeholder="İşletme / Marka Adı" required>
+          </div>
+          <div class="col-md-4">
+            <select id="frmHizmet" class="form-select form-select-sm">
+              <option value="Google AdWords">Google AdWords Kampanya Yönetimi</option>
+              <option value="Banner ve Video Reklam">Banner ve Video Reklam Optimizasyonu</option>
+              <option value="SEO ve Satış Ortaklığı">SEO ve Satış Ortaklığı Altyapısı</option>
+            </select>
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-dark btn-sm w-100">Talep Gönder</button>
+          </div>
+        </form>
+        <div id="frmSonuc" class="text-success small fw-semibold mt-2 d-none"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <footer class="bg-white border-top py-3 mt-5">
+    <div class="container text-center text-muted small">
+      MS124 Sosyal Medya ve Reklamcılık Dersi Projesi — Gazi Üniversitesi TUSAŞ-Kazan MYO | İbrahim Bayrak
+    </div>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script src="uygulama.js"></script>
+</body>
+</html>
