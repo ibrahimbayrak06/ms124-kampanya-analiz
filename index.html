@@ -12,23 +12,11 @@
       color: #1e293b;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    .navbar-brand {
-      font-weight: 700;
-      letter-spacing: -0.3px;
-    }
+    .navbar-brand { font-weight: 700; letter-spacing: -0.3px; }
     .hero-bolum {
       background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #ffffff;
       border-radius: 1rem;
-    }
-    .kpi-kart {
-      border: 1px solid #e2e8f0;
-      border-radius: 0.85rem;
-      background: #ffffff;
-      transition: transform 0.15s ease;
-    }
-    .kpi-kart:hover {
-      transform: translateY(-2px);
     }
     .panel-kart {
       border: 1px solid #e2e8f0;
@@ -36,24 +24,20 @@
       background: #ffffff;
       box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
     }
-    .sol-serit-mavi { border-left: 4px solid #0d6efd; }
-    .sol-serit-turkuaz { border-left: 4px solid #0dcaf0; }
-    .sol-serit-sari { border-left: 4px solid #ffc107; }
-    .sol-serit-yesil { border-left: 4px solid #198754; }
   </style>
 </head>
 <body>
 
-  <!-- Yönlendirme Ekranı (Harici kampanya hedefleri için) -->
+  <!-- Harici hedef yönlendirme ekranı -->
   <div id="yonlendirmeEkrani" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-white d-flex flex-column justify-content-center align-items-center" style="z-index: 9999;">
     <div class="spinner-border text-primary mb-3" role="status"></div>
     <p id="yonlendirmeMesaj" class="fw-semibold text-secondary">Yönlendiriliyorsunuz...</p>
   </div>
 
-  <!-- Üst Menü -->
+  <!-- Müşteri Üst Menüsü -->
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
     <div class="container">
-      <a class="navbar-brand d-flex align-items-center gap-2" href="#" id="logoAnaSayfa">
+      <a class="navbar-brand d-flex align-items-center gap-2" href="index.html">
         <i class="bi bi-graph-up-arrow text-primary"></i>
         <span>Kampanya Analiz</span>
       </a>
@@ -63,27 +47,22 @@
       <div class="collapse navbar-collapse" id="anaMenu">
         <ul class="navbar-nav ms-auto align-items-lg-center gap-2 mt-2 mt-lg-0">
           <li class="nav-item">
-            <button class="btn btn-link nav-link text-white px-2" id="btnVitrinGecis">Hizmetler & Teklif</button>
+            <a class="nav-link text-white px-2" href="#hizmetlerBolum">Hizmetler</a>
           </li>
           <li class="nav-item">
-            <a class="nav-link text-white px-2" href="#roiSimBolum" id="linkSimGit">ROI Hesaplayıcı</a>
+            <a class="nav-link text-white px-2" href="#roiSimBolum">ROI Hesaplayıcı</a>
           </li>
           <li class="nav-item">
-            <button class="btn btn-primary btn-sm px-3 fw-semibold" id="btnPanelGecis">
-              <i class="bi bi-speedometer2 me-1"></i>Analiz Paneli
-            </button>
+            <a class="btn btn-primary btn-sm px-3 fw-semibold" href="#basvuruBolum">Teklif Al</a>
           </li>
         </ul>
       </div>
     </div>
   </nav>
 
-  <!-- ========================================================= -->
-  <!-- 1. GÖRÜNÜM: ZİYARETÇİ / REKLAM VİTRİNİ (VARSAYILAN EKRAN)  -->
-  <!-- ========================================================= -->
+  <!-- Müşteri Vitrini -->
   <main id="vitrinView" class="container my-4 my-md-5">
 
-    <!-- Karşılama Alanı -->
     <section class="hero-bolum p-4 p-md-5 mb-4 shadow-sm">
       <div class="row align-items-center g-4">
         <div class="col-lg-8">
@@ -127,8 +106,7 @@
       </div>
     </section>
 
-    <!-- Hizmet Kartları -->
-    <section class="row g-3 mb-4">
+    <section id="hizmetlerBolum" class="row g-3 mb-4">
       <div class="col-md-4">
         <div class="panel-kart p-4 h-100">
           <div class="text-primary fs-3 mb-2"><i class="bi bi-google"></i></div>
@@ -152,9 +130,7 @@
       </div>
     </section>
 
-    <!-- ROI Simülatörü ve Başvuru Formu Yan Yana -->
     <section class="row g-4 align-items-stretch">
-      <!-- Bütçe & ROI Hesaplayıcı -->
       <div class="col-lg-6" id="roiSimBolum">
         <div class="panel-kart p-4 h-100">
           <h4 class="fw-bold mb-1">Reklam Bütçesi & ROI Simülatörü</h4>
@@ -206,7 +182,6 @@
         </div>
       </div>
 
-      <!-- Başvuru Formu -->
       <div class="col-lg-6" id="basvuruBolum">
         <div class="panel-kart p-4 h-100 d-flex flex-column justify-content-between">
           <div>
@@ -243,246 +218,6 @@
 
   </main>
 
-  <!-- ========================================================= -->
-  <!-- 2. GÖRÜNÜM: YÖNETİM VE PERFORMANS ANALİZ PANELİ           -->
-  <!-- ========================================================= -->
-  <section id="panelView" class="container my-4 d-none">
-
-    <!-- Panel Üst Başlık ve İşlemler -->
-    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
-      <div>
-        <h2 class="fw-bold mb-1">Kampanya Performans ve ROI Paneli</h2>
-        <p class="text-muted small mb-0">Aktif reklam kanallarının tıklama, maliyet ve yatırım getirisi raporları</p>
-      </div>
-      <div class="d-flex flex-wrap gap-2">
-        <button class="btn btn-outline-secondary btn-sm" id="btnVitrineDon">
-          <i class="bi bi-arrow-left me-1"></i>Vitrine Dön
-        </button>
-        <button class="btn btn-outline-primary btn-sm" id="btnYenile">
-          <i class="bi bi-arrow-clockwise me-1"></i>Verileri Güncelle
-        </button>
-        <button class="btn btn-outline-dark btn-sm" id="btnCsv">
-          <i class="bi bi-download me-1"></i>CSV Rapor İndir
-        </button>
-      </div>
-    </div>
-
-    <!-- KPI Kartları -->
-    <div class="row g-3 mb-4">
-      <div class="col-6 col-lg-3">
-        <div class="kpi-kart sol-serit-mavi p-3 h-100">
-          <div class="small text-muted fw-semibold">Toplam Gösterim</div>
-          <div class="fs-3 fw-bold my-1" id="kartGosterim">0</div>
-          <div class="small text-muted">Tüm aktif mecralar</div>
-        </div>
-      </div>
-      <div class="col-6 col-lg-3">
-        <div class="kpi-kart sol-serit-turkuaz p-3 h-100">
-          <div class="small text-muted fw-semibold">Toplam Tıklanma</div>
-          <div class="fs-3 fw-bold my-1" id="kartTiklanma">0</div>
-          <div class="small text-muted">Ortalama CTR: <strong id="kartCtr">%0.00</strong></div>
-        </div>
-      </div>
-      <div class="col-6 col-lg-3">
-        <div class="kpi-kart sol-serit-sari p-3 h-100">
-          <div class="small text-muted fw-semibold">Reklam Maliyeti</div>
-          <div class="fs-3 fw-bold my-1" id="kartMaliyet">0 TL</div>
-          <div class="small text-muted">Toplam harcama bütçesi</div>
-        </div>
-      </div>
-      <div class="col-6 col-lg-3">
-        <div class="kpi-kart sol-serit-yesil p-3 h-100">
-          <div class="small text-muted fw-semibold">Net ROI (Yatırım Getirisi)</div>
-          <div class="fs-3 fw-bold text-success my-1" id="kartRoi">%0.0</div>
-          <div class="small text-muted">Gelir: <strong id="kartGelir">0 TL</strong> | Dönüşüm: <strong id="kartDonusum">0</strong></div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Grafikler -->
-    <div class="row g-3 mb-4">
-      <div class="col-lg-7">
-        <div class="panel-kart p-3 p-md-4 h-100">
-          <h6 class="fw-bold mb-3">Kanallara Göre Maliyet ve Gelir Karşılaştırması (TL)</h6>
-          <canvas id="kanalGrafik" height="170"></canvas>
-        </div>
-      </div>
-      <div class="col-lg-5">
-        <div class="panel-kart p-3 p-md-4 h-100">
-          <h6 class="fw-bold mb-3">Mecralara Göre Tıklanma Dağılımı</h6>
-          <div style="max-width: 280px; margin: 0 auto;">
-            <canvas id="roiGrafik"></canvas>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Kampanya Yönetimi ve Tablosu -->
-    <div class="panel-kart p-3 p-md-4 mb-4">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <h5 class="fw-bold mb-0">Kampanya Yönetimi ve Performans Tablosu</h5>
-        <div class="d-flex align-items-center gap-2">
-          <label class="small text-muted text-nowrap">Mecra Filtresi:</label>
-          <select id="filtreKanal" class="form-select form-select-sm">
-            <option value="TUMU">Tüm Reklam Türleri</option>
-            <option value="Google Ads">Google Ads</option>
-            <option value="Banner Reklam">Banner Reklam</option>
-            <option value="Text Link">Text Link</option>
-            <option value="Video Reklam">Video Reklam</option>
-            <option value="QR Code">QR Code</option>
-            <option value="Satış Ortaklığı">Satış Ortaklığı</option>
-          </select>
-        </div>
-      </div>
-
-      <!-- Yeni Kampanya Ekleme Formu -->
-      <form id="yeniKampanyaForm" class="bg-light border rounded-3 p-3 mb-3">
-        <div class="row g-2 align-items-end">
-          <div class="col-md-3">
-            <label class="form-label small fw-semibold mb-1">Kampanya Adı</label>
-            <input type="text" id="inpAd" class="form-control form-control-sm" placeholder="Örn: Google Arama Ağı" required>
-          </div>
-          <div class="col-md-2">
-            <label class="form-label small fw-semibold mb-1">Reklam Türü</label>
-            <select id="inpKanal" class="form-select form-select-sm">
-              <option value="Google Ads">Google Ads</option>
-              <option value="Banner Reklam">Banner Reklam</option>
-              <option value="Text Link">Text Link</option>
-              <option value="Video Reklam">Video Reklam</option>
-              <option value="QR Code">QR Code</option>
-              <option value="Satış Ortaklığı">Satış Ortaklığı</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <label class="form-label small fw-semibold mb-1">Hedef URL</label>
-            <input type="url" id="inpHedef" class="form-control form-control-sm" placeholder="https://...">
-          </div>
-          <div class="col-6 col-md-1">
-            <label class="form-label small fw-semibold mb-1">Model</label>
-            <select id="inpModel" class="form-select form-select-sm">
-              <option value="CPC">CPC</option>
-              <option value="CPM">CPM</option>
-              <option value="CPA">CPA</option>
-            </select>
-          </div>
-          <div class="col-6 col-md-1">
-            <label class="form-label small fw-semibold mb-1">Gösterim</label>
-            <input type="number" id="inpGosterim" class="form-control form-control-sm" placeholder="0" min="0" required>
-          </div>
-          <div class="col-4 col-md-1">
-            <label class="form-label small fw-semibold mb-1">Tıklama</label>
-            <input type="number" id="inpTiklanma" class="form-control form-control-sm" placeholder="0" min="0" required>
-          </div>
-          <div class="col-4 col-md-1">
-            <label class="form-label small fw-semibold mb-1">Maliyet</label>
-            <input type="number" id="inpMaliyet" class="form-control form-control-sm" placeholder="0" min="0" required>
-          </div>
-          <div class="col-4 col-md-1">
-            <label class="form-label small fw-semibold mb-1">Gelir</label>
-            <input type="number" id="inpGelir" class="form-control form-control-sm" placeholder="0" min="0" required>
-          </div>
-          <div class="col-12 mt-2 text-end">
-            <button type="submit" class="btn btn-primary btn-sm px-4">Kampanya Ekle</button>
-          </div>
-        </div>
-      </form>
-
-      <!-- Performans Tablosu -->
-      <div class="table-responsive">
-        <table class="table table-hover align-middle small text-nowrap mb-0">
-          <thead class="table-light">
-            <tr>
-              <th>Kampanya Adı</th>
-              <th>Reklam Türü</th>
-              <th>Model</th>
-              <th>Gösterim</th>
-              <th>Tıklanma</th>
-              <th>CTR</th>
-              <th>CPC</th>
-              <th>Maliyet</th>
-              <th>Gelir</th>
-              <th>ROI</th>
-              <th>Durum</th>
-              <th class="text-center">İşlem</th>
-            </tr>
-          </thead>
-          <tbody id="kampanyaTablo"></tbody>
-        </table>
-      </div>
-    </div>
-
-    <!-- Kampanya Paylaşım ve Entegrasyon Araçları -->
-    <div id="araclar" class="panel-kart p-3 p-md-4 mb-4">
-      <h5 class="fw-bold mb-3">Kampanya Paylaşım ve Entegrasyon Araçları</h5>
-      <div class="row g-3 align-items-center">
-        <div class="col-lg-8">
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">Aktif Kampanya Seçin</label>
-            <select id="aracKampanyaSec" class="form-select form-select-sm"></select>
-          </div>
-          <div class="mb-3">
-            <label class="form-label small fw-semibold">UTM Takip ve Hedef Bağlantısı</label>
-            <div class="input-group input-group-sm">
-              <input type="text" id="aracTakipLink" class="form-control bg-light" readonly>
-              <button class="btn btn-primary" type="button" id="btnKopyalaLink">Bağlantıyı Kopyala</button>
-            </div>
-          </div>
-          <div class="row g-2">
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold">Banner HTML Kodu</label>
-              <textarea id="aracBannerKod" class="form-control form-control-sm font-monospace bg-light" rows="2" readonly></textarea>
-            </div>
-            <div class="col-md-6">
-              <label class="form-label small fw-semibold">Text Link HTML Kodu</label>
-              <textarea id="aracTextKod" class="form-control form-control-sm font-monospace bg-light" rows="2" readonly></textarea>
-            </div>
-          </div>
-        </div>
-        <div class="col-lg-4 text-center">
-          <div class="border rounded-3 p-3 bg-light">
-            <img id="aracQrImg" src="" alt="Kampanya QR Kodu" class="img-fluid rounded mb-2" style="width: 145px; height: 145px;">
-            <div class="small text-muted">Kampanya QR Kodu</div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Alt Satır: Dönüşüm Hunisi ve Canlı Trafik Kayıtları -->
-    <div class="row g-3">
-      <div class="col-lg-5">
-        <div class="panel-kart p-3 p-md-4 h-100">
-          <h6 class="fw-bold mb-1">Dönüşüm Hunisi</h6>
-          <p class="text-muted small mb-3">Gösterimden satın almaya dönüşüm aşamaları</p>
-          <div id="hiyerarsiListe" class="d-flex flex-column gap-3"></div>
-        </div>
-      </div>
-      <div class="col-lg-7">
-        <div class="panel-kart p-3 p-md-4 h-100">
-          <div class="d-flex justify-content-between align-items-center mb-3">
-            <h6 class="fw-bold mb-0">Canlı Trafik ve Dönüşüm Kayıtları</h6>
-            <span class="badge bg-light text-dark border">Son İşlemler</span>
-          </div>
-          <div class="table-responsive">
-            <table class="table table-hover align-middle small text-nowrap mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th>Tarih / Saat</th>
-                  <th>Trafik Kaynağı</th>
-                  <th>Kampanya</th>
-                  <th>Cihaz</th>
-                  <th>Kayıt Türü</th>
-                </tr>
-              </thead>
-              <tbody id="logTablo"></tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-
-  </section>
-
-  <!-- Alt Bilgi -->
   <footer class="border-top bg-white py-3 mt-5">
     <div class="container text-center text-muted small">
       © 2026 Kampanya Analiz — Dijital Performans ve ROI Ölçümleme Platformu
@@ -490,7 +225,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="uygulama.js"></script>
+  <script src="uygulama.js?v=2"></script>
 </body>
 </html>
