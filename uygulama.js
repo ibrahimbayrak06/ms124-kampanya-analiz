@@ -1,4 +1,4 @@
-const FIREBASE_URL = "https://kampanyanaliz.pages.dev/";
+const FIREBASE_URL = "https://kampanyanaliz.netlify.app/";
 const YEREL_ANAHTAR = "ms124_panel_kayit_v1";
 
 const AKTIF_SITE_URL = "https://ibrahimbayrak06.github.io/ms124-kampanya-analiz/";
