@@ -1,9 +1,7 @@
 const FIREBASE_URL = "https://ms124-kampanya-default-rtdb.europe-west1.firebasedatabase.app";
 const YEREL_ANAHTAR = "ms124_panel_kayit_v1";
 
-const AKTIF_SITE_URL = window.location.protocol.startsWith("http")
-  ? window.location.origin + window.location.pathname
-  : "https://ibrahimbayrak06.github.io/ms124-kampanya-analiz/";
+const AKTIF_SITE_URL = "https://ibrahimbayrak06.github.io/ms124-kampanya-analiz/";
 
 const baslangicVerisi = {
   kampanyalar: [
@@ -141,23 +139,6 @@ function tarihSaat() {
   });
 }
 
-// Görünüm Geçişleri (Vitrin <-> Analiz Paneli)
-function gorunumAc(hedef) {
-  const vitrin = document.getElementById("vitrinView");
-  const panel = document.getElementById("panelView");
-
-  if (hedef === "panel") {
-    vitrin.classList.add("d-none");
-    panel.classList.remove("d-none");
-    grafikleriGuncelle();
-  } else {
-    panel.classList.add("d-none");
-    vitrin.classList.remove("d-none");
-  }
-  window.scrollTo({ top: 0, behavior: "smooth" });
-}
-
-// Gelen tıklamaları ziyaretçiye uyarı göstermeden arka planda kaydet
 async function gelenTrafigiIsle() {
   const params = new URLSearchParams(window.location.search);
   const gitId = params.get("git");
@@ -181,9 +162,10 @@ async function gelenTrafigiIsle() {
 
       const temizHedef = (kampanya.hedefUrl || "").replace(/\/$/, "");
       const temizAktif = AKTIF_SITE_URL.replace(/\/$/, "");
+      const yonlendirmeEkrani = document.getElementById("yonlendirmeEkrani");
 
-      if (temizHedef && temizHedef !== temizAktif) {
-        document.getElementById("yonlendirmeEkrani").classList.remove("d-none");
+      if (yonlendirmeEkrani && temizHedef && temizHedef !== temizAktif) {
+        yonlendirmeEkrani.classList.remove("d-none");
         document.getElementById("yonlendirmeMesaj").textContent = "Hedef adrese yönlendiriliyorsunuz...";
         setTimeout(() => { window.location.href = kampanya.hedefUrl; }, 800);
         return;
@@ -216,6 +198,8 @@ function formatSayi(s) {
 }
 
 function arayuzuCiz() {
+  if (!document.getElementById("panelView")) return;
+
   const filtre = document.getElementById("filtreKanal").value;
   const gosterilecek = filtre === "TUMU"
     ? veriDurumu.kampanyalar
@@ -242,7 +226,6 @@ function arayuzuCiz() {
   document.getElementById("kartRoi").textContent = "%" + netRoi;
   document.getElementById("kartDonusum").textContent = formatSayi(topDonusum);
 
-  // Kampanya Tablosu
   const tablo = document.getElementById("kampanyaTablo");
   tablo.innerHTML = "";
 
@@ -273,7 +256,6 @@ function arayuzuCiz() {
     tablo.appendChild(tr);
   });
 
-  // Trafik Logları
   document.getElementById("logTablo").innerHTML = veriDurumu.loglar.slice(0, 12).map(l => {
     const temizKaynak = (l.kaynak || "").replace("Google AdWords", "Google Ads");
     const temizTur = l.tur === "Gerçek Link Tıklaması" ? "Kampanya Tıklaması" : l.tur;
@@ -395,6 +377,7 @@ function hiyerarsiCiz(gosterim, tiklanma, donusum) {
 }
 
 function roiSimulasyonu() {
+  if (!document.getElementById("simButce")) return;
   const butce = Number(document.getElementById("simButce").value) || 0;
   const cpc = Number(document.getElementById("simCpc").value) || 1;
   const cr = Number(document.getElementById("simCr").value) || 0;
@@ -411,93 +394,85 @@ function roiSimulasyonu() {
   document.getElementById("outRoi").textContent = "%" + roi;
 }
 
-// Menü ve Görünüm Geçişleri
-document.getElementById("btnPanelGecis").addEventListener("click", () => gorunumAc("panel"));
-document.getElementById("btnVitrinGecis").addEventListener("click", () => gorunumAc("vitrin"));
-document.getElementById("btnVitrineDon").addEventListener("click", () => gorunumAc("vitrin"));
-document.getElementById("logoAnaSayfa").addEventListener("click", (e) => {
-  e.preventDefault();
-  gorunumAc("vitrin");
-});
-document.getElementById("linkSimGit").addEventListener("click", () => {
-  gorunumAc("vitrin");
-});
-
-// Form ve İşlem Dinleyicileri
-document.getElementById("yeniKampanyaForm").addEventListener("submit", async function(e) {
-  e.preventDefault();
-  const yeni = {
-    id: Date.now(),
-    ad: document.getElementById("inpAd").value.trim(),
-    kanal: document.getElementById("inpKanal").value,
-    hedefUrl: document.getElementById("inpHedef").value.trim() || AKTIF_SITE_URL,
-    model: document.getElementById("inpModel").value,
-    gosterim: Number(document.getElementById("inpGosterim").value),
-    tiklanma: Number(document.getElementById("inpTiklanma").value),
-    maliyet: Number(document.getElementById("inpMaliyet").value),
-    gelir: Number(document.getElementById("inpGelir").value)
-  };
-  veriDurumu.kampanyalar.unshift(yeni);
-  await veriyiKaydet();
-  this.reset();
-  arayuzuCiz();
-});
-
-document.getElementById("filtreKanal").addEventListener("change", arayuzuCiz);
-document.getElementById("aracKampanyaSec").addEventListener("change", aracKodlariniUret);
-
-document.getElementById("btnKopyalaLink").addEventListener("click", function() {
-  const input = document.getElementById("aracTakipLink");
-  input.select();
-  navigator.clipboard.writeText(input.value);
-  this.textContent = "Kopyalandı";
-  setTimeout(() => { this.textContent = "Bağlantıyı Kopyala"; }, 1500);
-});
-
-document.getElementById("btnYenile").addEventListener("click", async function() {
-  await buluttanCek();
-  arayuzuCiz();
-});
-
-document.getElementById("btnCsv").addEventListener("click", function() {
-  const baslik = ["Kampanya Adi;Reklam Turu;Model;Gosterim;Tiklanma;Maliyet;Gelir;ROI(%)"];
-  const satirlar = veriDurumu.kampanyalar.map(k => {
-    const roi = k.maliyet > 0 ? (((k.gelir - k.maliyet) / k.maliyet) * 100).toFixed(1) : "0";
-    return `${k.ad};${kanalEtiketi(k.kanal)};${k.model};${k.gosterim};${k.tiklanma};${k.maliyet};${k.gelir};${roi}`;
+// Yönetici Paneli Dinleyicileri
+if (document.getElementById("panelView")) {
+  document.getElementById("yeniKampanyaForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const yeni = {
+      id: Date.now(),
+      ad: document.getElementById("inpAd").value.trim(),
+      kanal: document.getElementById("inpKanal").value,
+      hedefUrl: document.getElementById("inpHedef").value.trim() || AKTIF_SITE_URL,
+      model: document.getElementById("inpModel").value,
+      gosterim: Number(document.getElementById("inpGosterim").value),
+      tiklanma: Number(document.getElementById("inpTiklanma").value),
+      maliyet: Number(document.getElementById("inpMaliyet").value),
+      gelir: Number(document.getElementById("inpGelir").value)
+    };
+    veriDurumu.kampanyalar.unshift(yeni);
+    await veriyiKaydet();
+    this.reset();
+    arayuzuCiz();
   });
-  const blob = new Blob(["\uFEFF" + baslik.concat(satirlar).join("\n")], { type: "text/csv;charset=utf-8;" });
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = "kampanya_performans_raporu.csv";
-  a.click();
-});
 
-["simButce", "simCpc", "simCr", "simSepet"].forEach(id => {
-  document.getElementById(id).addEventListener("input", roiSimulasyonu);
-});
+  document.getElementById("filtreKanal").addEventListener("change", arayuzuCiz);
+  document.getElementById("aracKampanyaSec").addEventListener("change", aracKodlariniUret);
 
-document.getElementById("donusumForm").addEventListener("submit", async function(e) {
-  e.preventDefault();
-  const ad = document.getElementById("frmAd").value.trim();
-  const sirket = document.getElementById("frmSirket").value.trim();
-  const hizmet = document.getElementById("frmHizmet").value;
-
-  veriDurumu.ekstraDonusum = Number(veriDurumu.ekstraDonusum || 0) + 1;
-  veriDurumu.loglar.unshift({
-    tarih: tarihSaat(),
-    kaynak: "Başvuru Formu (" + sirket + ")",
-    kampanya: hizmet,
-    cihaz: cihazAdi(),
-    tur: "Dönüşüm (" + ad + ")"
+  document.getElementById("btnKopyalaLink").addEventListener("click", function() {
+    const input = document.getElementById("aracTakipLink");
+    input.select();
+    navigator.clipboard.writeText(input.value);
+    this.textContent = "Kopyalandı";
+    setTimeout(() => { this.textContent = "Bağlantıyı Kopyala"; }, 1500);
   });
-  await veriyiKaydet();
-  arayuzuCiz();
 
-  const sonuc = document.getElementById("frmSonuc");
-  sonuc.textContent = "Talebiniz alındı. Uzman ekibimiz en kısa sürede sizinle iletişime geçecektir.";
-  sonuc.classList.remove("d-none");
-  this.reset();
-});
+  document.getElementById("btnYenile").addEventListener("click", async function() {
+    await buluttanCek();
+    arayuzuCiz();
+  });
+
+  document.getElementById("btnCsv").addEventListener("click", function() {
+    const baslik = ["Kampanya Adi;Reklam Turu;Model;Gosterim;Tiklanma;Maliyet;Gelir;ROI(%)"];
+    const satirlar = veriDurumu.kampanyalar.map(k => {
+      const roi = k.maliyet > 0 ? (((k.gelir - k.maliyet) / k.maliyet) * 100).toFixed(1) : "0";
+      return `${k.ad};${kanalEtiketi(k.kanal)};${k.model};${k.gosterim};${k.tiklanma};${k.maliyet};${k.gelir};${roi}`;
+    });
+    const blob = new Blob(["\uFEFF" + baslik.concat(satirlar).join("\n")], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "kampanya_performans_raporu.csv";
+    a.click();
+  });
+}
+
+// Müşteri Sayfası Dinleyicileri
+if (document.getElementById("vitrinView")) {
+  ["simButce", "simCpc", "simCr", "simSepet"].forEach(id => {
+    document.getElementById(id).addEventListener("input", roiSimulasyonu);
+  });
+
+  document.getElementById("donusumForm").addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const ad = document.getElementById("frmAd").value.trim();
+    const sirket = document.getElementById("frmSirket").value.trim();
+    const hizmet = document.getElementById("frmHizmet").value;
+
+    veriDurumu.ekstraDonusum = Number(veriDurumu.ekstraDonusum || 0) + 1;
+    veriDurumu.loglar.unshift({
+      tarih: tarihSaat(),
+      kaynak: "Başvuru Formu (" + sirket + ")",
+      kampanya: hizmet,
+      cihaz: cihazAdi(),
+      tur: "Dönüşüm (" + ad + ")"
+    });
+    await veriyiKaydet();
+
+    const sonuc = document.getElementById("frmSonuc");
+    sonuc.textContent = "Talebiniz alındı. Uzman ekibimiz en kısa sürede sizinle iletişime geçecektir.";
+    sonuc.classList.remove("d-none");
+    this.reset();
+  });
+}
 
 // Başlangıç
 (async function baslat() {
@@ -505,9 +480,4 @@ document.getElementById("donusumForm").addEventListener("submit", async function
   await gelenTrafigiIsle();
   arayuzuCiz();
   roiSimulasyonu();
-
-  const params = new URLSearchParams(window.location.search);
-  if (params.get("panel") === "1") {
-    gorunumAc("panel");
-  }
 })();
