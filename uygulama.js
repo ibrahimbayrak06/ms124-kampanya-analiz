@@ -1,7 +1,6 @@
 const FIREBASE_URL = "https://ms124-kampanya-default-rtdb.europe-west1.firebasedatabase.app";
 const YEREL_ANAHTAR = "ms124_panel_kayit_v1";
 
-// Sitenin çalıştığı adresi otomatik algılar
 const AKTIF_SITE_URL = window.location.protocol.startsWith("http")
   ? window.location.origin + window.location.pathname
   : "https://ibrahimbayrak06.github.io/ms124-kampanya-analiz/";
@@ -11,7 +10,7 @@ const baslangicVerisi = {
     {
       id: 101,
       ad: "Google Arama Ağı - Ana Kampanya",
-      kanal: "Google AdWords",
+      kanal: "Google Ads",
       hedefUrl: AKTIF_SITE_URL,
       model: "CPC",
       gosterim: 520,
@@ -91,6 +90,10 @@ let veriDurumu = yerelOku();
 let barGrafik = null;
 let pastaGrafik = null;
 
+function kanalEtiketi(kanal) {
+  return kanal === "Google AdWords" ? "Google Ads" : kanal;
+}
+
 function yerelOku() {
   try {
     const kayit = localStorage.getItem(YEREL_ANAHTAR);
@@ -110,9 +113,6 @@ async function buluttanCek() {
         veriDurumu = gelen;
         localStorage.setItem(YEREL_ANAHTAR, JSON.stringify(veriDurumu));
       }
-      const rozet = document.getElementById("veritabaniDurum");
-      rozet.textContent = "Bulut Veritabanı Aktif";
-      rozet.className = "badge bg-success";
     }
   } catch (e) {}
 }
@@ -141,7 +141,23 @@ function tarihSaat() {
   });
 }
 
-// Gelen gerçek tıklamaları (Takip Linki, Google Ads GCLID ve UTM) yakala
+// Görünüm Geçişleri (Vitrin <-> Analiz Paneli)
+function gorunumAc(hedef) {
+  const vitrin = document.getElementById("vitrinView");
+  const panel = document.getElementById("panelView");
+
+  if (hedef === "panel") {
+    vitrin.classList.add("d-none");
+    panel.classList.remove("d-none");
+    grafikleriGuncelle();
+  } else {
+    panel.classList.add("d-none");
+    vitrin.classList.remove("d-none");
+  }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+
+// Gelen tıklamaları ziyaretçiye uyarı göstermeden arka planda kaydet
 async function gelenTrafigiIsle() {
   const params = new URLSearchParams(window.location.search);
   const gitId = params.get("git");
@@ -149,7 +165,6 @@ async function gelenTrafigiIsle() {
   const utmSource = (params.get("utm_source") || "").toLowerCase();
   const utmCampaign = params.get("utm_campaign") || "google_ads";
 
-  // 1. Kampanya Takip Linki (?git=ID)
   if (gitId) {
     const kampanya = veriDurumu.kampanyalar.find(k => String(k.id) === String(gitId));
     if (kampanya) {
@@ -157,10 +172,10 @@ async function gelenTrafigiIsle() {
       kampanya.tiklanma += 1;
       veriDurumu.loglar.unshift({
         tarih: tarihSaat(),
-        kaynak: kampanya.kanal + " (?git=" + kampanya.id + ")",
+        kaynak: kanalEtiketi(kampanya.kanal) + " (?git=" + kampanya.id + ")",
         kampanya: kampanya.ad,
         cihaz: cihazAdi(),
-        tur: "Gerçek Link Tıklaması"
+        tur: "Kampanya Tıklaması"
       });
       await veriyiKaydet();
 
@@ -169,18 +184,17 @@ async function gelenTrafigiIsle() {
 
       if (temizHedef && temizHedef !== temizAktif) {
         document.getElementById("yonlendirmeEkrani").classList.remove("d-none");
-        document.getElementById("yonlendirmeMesaj").textContent = kampanya.ad + " tıklaması kaydedildi. Hedef adrese gidiliyor...";
-        setTimeout(() => { window.location.href = kampanya.hedefUrl; }, 1000);
+        document.getElementById("yonlendirmeMesaj").textContent = "Hedef adrese yönlendiriliyorsunuz...";
+        setTimeout(() => { window.location.href = kampanya.hedefUrl; }, 800);
         return;
-      } else {
-        mesajGoster(kampanya.ad + " takip bağlantısı üzerinden giriş algılandı ve tıklama +1 kaydedildi.");
       }
     }
   }
 
-  // 2. Google Ads (GCLID veya UTM) Ziyareti
   if (gclid || utmSource === "google") {
-    const googleKamp = veriDurumu.kampanyalar.find(k => k.kanal === "Google AdWords");
+    const googleKamp = veriDurumu.kampanyalar.find(
+      k => k.kanal === "Google Ads" || k.kanal === "Google AdWords"
+    );
     if (googleKamp) {
       googleKamp.gosterim += 1;
       googleKamp.tiklanma += 1;
@@ -189,19 +203,12 @@ async function gelenTrafigiIsle() {
     veriDurumu.loglar.unshift({
       tarih: tarihSaat(),
       kaynak: gclid ? "Google Ads (GCLID)" : "utm_source=google (" + utmCampaign + ")",
-      kampanya: googleKamp ? googleKamp.ad : "Google AdWords",
+      kampanya: googleKamp ? googleKamp.ad : "Google Ads",
       cihaz: cihazAdi(),
-      tur: "Google Ads Ziyareti"
+      tur: "Google Ads Tıklaması"
     });
     await veriyiKaydet();
-    mesajGoster("Google Ads kampanyası üzerinden gerçek ziyaret algılandı ve panele işlendi.");
   }
-}
-
-function mesajGoster(metin) {
-  const alan = document.getElementById("bildirimAlani");
-  alan.textContent = metin;
-  alan.classList.remove("d-none");
 }
 
 function formatSayi(s) {
@@ -212,7 +219,7 @@ function arayuzuCiz() {
   const filtre = document.getElementById("filtreKanal").value;
   const gosterilecek = filtre === "TUMU"
     ? veriDurumu.kampanyalar
-    : veriDurumu.kampanyalar.filter(k => k.kanal === filtre);
+    : veriDurumu.kampanyalar.filter(k => kanalEtiketi(k.kanal) === filtre);
 
   let topGosterim = 0, topTiklanma = 0, topMaliyet = 0, topGelir = 0;
 
@@ -248,7 +255,7 @@ function arayuzuCiz() {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td class="fw-semibold">${k.ad}</td>
-      <td><span class="badge bg-light text-dark border">${k.kanal}</span></td>
+      <td><span class="badge bg-light text-dark border">${kanalEtiketi(k.kanal)}</span></td>
       <td>${k.model}</td>
       <td>${formatSayi(k.gosterim)}</td>
       <td class="fw-bold text-primary">${formatSayi(k.tiklanma)}</td>
@@ -267,15 +274,19 @@ function arayuzuCiz() {
   });
 
   // Trafik Logları
-  document.getElementById("logTablo").innerHTML = veriDurumu.loglar.slice(0, 12).map(l => `
-    <tr>
-      <td>${l.tarih}</td>
-      <td><code>${l.kaynak}</code></td>
-      <td>${l.kampanya}</td>
-      <td>${l.cihaz}</td>
-      <td><span class="badge bg-success-subtle text-success border border-success-subtle">${l.tur}</span></td>
-    </tr>
-  `).join("");
+  document.getElementById("logTablo").innerHTML = veriDurumu.loglar.slice(0, 12).map(l => {
+    const temizKaynak = (l.kaynak || "").replace("Google AdWords", "Google Ads");
+    const temizTur = l.tur === "Gerçek Link Tıklaması" ? "Kampanya Tıklaması" : l.tur;
+    return `
+      <tr>
+        <td>${l.tarih}</td>
+        <td><code>${temizKaynak}</code></td>
+        <td>${l.kampanya}</td>
+        <td>${l.cihaz}</td>
+        <td><span class="badge bg-success-subtle text-success border border-success-subtle">${temizTur}</span></td>
+      </tr>
+    `;
+  }).join("");
 
   aracListesiniDoldur();
   hiyerarsiCiz(topGosterim, topTiklanma, topDonusum);
@@ -285,7 +296,7 @@ function arayuzuCiz() {
 function grafikleriGuncelle() {
   if (typeof Chart === "undefined") return;
 
-  const etiketler = veriDurumu.kampanyalar.map(k => k.kanal);
+  const etiketler = veriDurumu.kampanyalar.map(k => kanalEtiketi(k.kanal));
   const maliyetler = veriDurumu.kampanyalar.map(k => Number(k.maliyet));
   const gelirler = veriDurumu.kampanyalar.map(k => Number(k.gelir));
   const tiklamalar = veriDurumu.kampanyalar.map(k => Number(k.tiklanma));
@@ -323,7 +334,7 @@ function aracListesiniDoldur() {
   const secici = document.getElementById("aracKampanyaSec");
   const oncekiSecim = secici.value;
   secici.innerHTML = veriDurumu.kampanyalar.map(k =>
-    `<option value="${k.id}">${k.ad} (${k.kanal})</option>`
+    `<option value="${k.id}">${k.ad} (${kanalEtiketi(k.kanal)})</option>`
   ).join("");
 
   if (oncekiSecim && veriDurumu.kampanyalar.some(k => String(k.id) === String(oncekiSecim))) {
@@ -337,7 +348,8 @@ function aracKodlariniUret() {
   const kamp = veriDurumu.kampanyalar.find(k => String(k.id) === String(seciliId)) || veriDurumu.kampanyalar[0];
   if (!kamp) return;
 
-  const takipUrl = `${AKTIF_SITE_URL}?git=${kamp.id}&utm_source=${encodeURIComponent(kamp.kanal.toLowerCase())}&utm_medium=${encodeURIComponent(kamp.model.toLowerCase())}`;
+  const kanalAdi = kanalEtiketi(kamp.kanal);
+  const takipUrl = `${AKTIF_SITE_URL}?git=${kamp.id}&utm_source=${encodeURIComponent(kanalAdi.toLowerCase())}&utm_medium=${encodeURIComponent(kamp.model.toLowerCase())}`;
 
   document.getElementById("aracTakipLink").value = takipUrl;
   document.getElementById("aracQrImg").src = "https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=" + encodeURIComponent(takipUrl);
@@ -399,7 +411,19 @@ function roiSimulasyonu() {
   document.getElementById("outRoi").textContent = "%" + roi;
 }
 
-// Olay Dinleyicileri
+// Menü ve Görünüm Geçişleri
+document.getElementById("btnPanelGecis").addEventListener("click", () => gorunumAc("panel"));
+document.getElementById("btnVitrinGecis").addEventListener("click", () => gorunumAc("vitrin"));
+document.getElementById("btnVitrineDon").addEventListener("click", () => gorunumAc("vitrin"));
+document.getElementById("logoAnaSayfa").addEventListener("click", (e) => {
+  e.preventDefault();
+  gorunumAc("vitrin");
+});
+document.getElementById("linkSimGit").addEventListener("click", () => {
+  gorunumAc("vitrin");
+});
+
+// Form ve İşlem Dinleyicileri
 document.getElementById("yeniKampanyaForm").addEventListener("submit", async function(e) {
   e.preventDefault();
   const yeni = {
@@ -435,37 +459,21 @@ document.getElementById("btnYenile").addEventListener("click", async function() 
   arayuzuCiz();
 });
 
-document.getElementById("btnSifirla").addEventListener("click", async function() {
-  veriDurumu = JSON.parse(JSON.stringify(baslangicVerisi));
-  await veriyiKaydet();
-  arayuzuCiz();
-});
-
 document.getElementById("btnCsv").addEventListener("click", function() {
   const baslik = ["Kampanya Adi;Reklam Turu;Model;Gosterim;Tiklanma;Maliyet;Gelir;ROI(%)"];
   const satirlar = veriDurumu.kampanyalar.map(k => {
     const roi = k.maliyet > 0 ? (((k.gelir - k.maliyet) / k.maliyet) * 100).toFixed(1) : "0";
-    return `${k.ad};${k.kanal};${k.model};${k.gosterim};${k.tiklanma};${k.maliyet};${k.gelir};${roi}`;
+    return `${k.ad};${kanalEtiketi(k.kanal)};${k.model};${k.gosterim};${k.tiklanma};${k.maliyet};${k.gelir};${roi}`;
   });
   const blob = new Blob(["\uFEFF" + baslik.concat(satirlar).join("\n")], { type: "text/csv;charset=utf-8;" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = "ms124_kampanya_raporu.csv";
+  a.download = "kampanya_performans_raporu.csv";
   a.click();
 });
 
 ["simButce", "simCpc", "simCr", "simSepet"].forEach(id => {
   document.getElementById(id).addEventListener("input", roiSimulasyonu);
-});
-
-document.querySelectorAll(".seo-item").forEach(chk => {
-  chk.addEventListener("change", function() {
-    const toplam = document.querySelectorAll(".seo-item").length;
-    const secili = document.querySelectorAll(".seo-item:checked").length;
-    const oran = Math.round((secili / toplam) * 100);
-    document.getElementById("seoSkorBadge").textContent = "%" + oran;
-    document.getElementById("seoProgress").style.width = oran + "%";
-  });
 });
 
 document.getElementById("donusumForm").addEventListener("submit", async function(e) {
@@ -486,7 +494,7 @@ document.getElementById("donusumForm").addEventListener("submit", async function
   arayuzuCiz();
 
   const sonuc = document.getElementById("frmSonuc");
-  sonuc.textContent = "Analiz talebiniz kaydedildi ve dönüşüm istatistiğine eklendi.";
+  sonuc.textContent = "Talebiniz alındı. Uzman ekibimiz en kısa sürede sizinle iletişime geçecektir.";
   sonuc.classList.remove("d-none");
   this.reset();
 });
@@ -497,4 +505,9 @@ document.getElementById("donusumForm").addEventListener("submit", async function
   await gelenTrafigiIsle();
   arayuzuCiz();
   roiSimulasyonu();
+
+  const params = new URLSearchParams(window.location.search);
+  if (params.get("panel") === "1") {
+    gorunumAc("panel");
+  }
 })();
