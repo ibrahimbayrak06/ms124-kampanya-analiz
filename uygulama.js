@@ -1,88 +1,17 @@
 const FIREBASE_URL = "https://GERCEK_FIREBASE_DATABASE_URL.firebaseio.com";
-const YEREL_ANAHTAR = "ms124_panel_kayit_v1";
+const YEREL_ANAHTAR = "ms124_panel_kayit_v2";
 
 const AKTIF_SITE_URL = "https://kampanyanaliz.netlify.app/";
 
 const baslangicVerisi = {
-  kampanyalar: [
-    {
-      id: 101,
-      ad: "Google Arama Ağı - Ana Kampanya",
-      kanal: "Google Ads",
-      hedefUrl: AKTIF_SITE_URL,
-      model: "CPC",
-      gosterim: 520,
-      tiklanma: 44,
-      maliyet: 165,
-      gelir: 540
-    },
-    {
-      id: 102,
-      ad: "Yerel Haber Sitesi 728x90 Banner",
-      kanal: "Banner Reklam",
-      hedefUrl: AKTIF_SITE_URL,
-      model: "CPM",
-      gosterim: 2100,
-      tiklanma: 35,
-      maliyet: 110,
-      gelir: 290
-    },
-    {
-      id: 103,
-      ad: "Blog Tanıtım Yazısı Text Link",
-      kanal: "Text Link",
-      hedefUrl: AKTIF_SITE_URL,
-      model: "CPC",
-      gosterim: 780,
-      tiklanma: 29,
-      maliyet: 75,
-      gelir: 220
-    },
-    {
-      id: 104,
-      ad: "YouTube 15sn Tanıtım Videosu",
-      kanal: "Video Reklam",
-      hedefUrl: AKTIF_SITE_URL,
-      model: "CPM",
-      gosterim: 1340,
-      tiklanma: 38,
-      maliyet: 130,
-      gelir: 380
-    },
-    {
-      id: 105,
-      ad: "Broşür ve Katalog QR Yönlendirme",
-      kanal: "QR Code",
-      hedefUrl: AKTIF_SITE_URL,
-      model: "CPA",
-      gosterim: 240,
-      tiklanma: 22,
-      maliyet: 45,
-      gelir: 175
-    },
-    {
-      id: 106,
-      ad: "Referans ve Satış Ortaklığı Linki",
-      kanal: "Satış Ortaklığı",
-      hedefUrl: AKTIF_SITE_URL,
-      model: "CPA",
-      gosterim: 890,
-      tiklanma: 31,
-      maliyet: 90,
-      gelir: 340
-    }
-  ],
-  loglar: [
-    {
-      tarih: "08.12.2026 21:45",
-      kaynak: "utm_source=google (CPC)",
-      kampanya: "Google Arama Ağı - Ana Kampanya",
-      cihaz: "Masaüstü",
-      tur: "Google Ads Tıklaması"
-    }
-  ],
-  ekstraDonusum: 5
+  kampanyalar: [],
+  loglar: [],
+  ekstraDonusum: 0
 };
+
+try {
+  localStorage.removeItem("ms124_panel_kayit_v1");
+} catch (e) {}
 
 let veriDurumu = yerelOku();
 let barGrafik = null;
@@ -95,7 +24,16 @@ function kanalEtiketi(kanal) {
 function yerelOku() {
   try {
     const kayit = localStorage.getItem(YEREL_ANAHTAR);
-    if (kayit) return JSON.parse(kayit);
+    if (kayit) {
+      const parsed = JSON.parse(kayit);
+      if (parsed && Array.isArray(parsed.kampanyalar)) {
+        return {
+          kampanyalar: parsed.kampanyalar,
+          loglar: Array.isArray(parsed.loglar) ? parsed.loglar : [],
+          ekstraDonusum: Number(parsed.ekstraDonusum || 0)
+        };
+      }
+    }
   } catch (e) {}
   return JSON.parse(JSON.stringify(baslangicVerisi));
 }
