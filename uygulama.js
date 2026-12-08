@@ -1,4 +1,4 @@
-const FIREBASE_URL = "https://ms124-kampanya-default-rtdb.europe-west1.firebasedatabase.app";
+const FIREBASE_URL = "https://kampanyanaliz.pages.dev/";
 const YEREL_ANAHTAR = "ms124_panel_kayit_v1";
 
 const AKTIF_SITE_URL = "https://ibrahimbayrak06.github.io/ms124-kampanya-analiz/";
