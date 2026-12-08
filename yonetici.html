@@ -1,6 +1,30 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
+  <style>
+
+  a[href*="netlify.com"], 
+  [id*="netlify-badge"], 
+  [class*="netlify-badge"],
+  iframe[src*="netlify"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+</style>
+<script>
+
+  window.addEventListener('load', () => {
+    setInterval(() => {
+      document.querySelectorAll('body > div, body > a, body > iframe').forEach(el => {
+        if (el.innerText && el.innerText.includes('Powered by Netlify')) {
+          el.remove();
+        }
+      });
+    }, 300);
+  });
+</script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Yönetim Paneli | Kampanya Analiz</title>
