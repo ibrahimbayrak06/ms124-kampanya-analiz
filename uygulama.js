@@ -1,9 +1,10 @@
 const VARSAYILAN_BULUT_URL = "https://ms124-kampanya-default-rtdb.europe-west1.firebasedatabase.app";
 const BULUT_ANAHTAR = "ms124_bulut_url_v1";
-const YEREL_ANAHTAR = "ms124_panel_kayit_v6";
+const YEREL_ANAHTAR = "ms124_panel_kayit_v7";
 const MUSTERI_SON_KOD_ANAHTAR = "ms124_musteri_son_talep_kodu_v1";
 const MUSTERI_KOD_LISTESI_ANAHTAR = "ms124_musteri_kodlari_v1";
 const AKTIF_SITE_URL = "https://ibrahimbayrak06.github.io/ms124-kampanya-analiz/";
+const MAX_TALEP_MESAJ = 50;
 
 const baslangicVerisi = {
   kampanyalar: [
@@ -22,7 +23,6 @@ const baslangicVerisi = {
 };
 
 let veriDurumu = yerelOku();
-let sonMusteriCevapImza = "";
 let barGrafik = null;
 let pastaGrafik = null;
 let kayitKilitli = false;
@@ -34,10 +34,19 @@ function diziYap(veri) {
   return [];
 }
 
+function htmlGuvenli(deger) {
+  return String(deger ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function bulutUrlAl() {
   try {
     const kayitli = (localStorage.getItem(BULUT_ANAHTAR) || "").trim().replace(/\/$/, "");
-    if (kayitli && kayitli.startsWith("https://") && !kayitli.includes("netlify.app")) {
+    if (kayitli && kayitli.startsWith("https://") && !kayitli.includes("netlify.app") && !kayitli.includes("github.io")) {
       return kayitli;
     }
   } catch (e) {}
@@ -46,6 +55,53 @@ function bulutUrlAl() {
 
 function kanalEtiketi(kanal) {
   return kanal === "Google AdWords" ? "Google Ads" : kanal;
+}
+
+function talepMesajlariniAl(t) {
+  if (!t || typeof t !== "object") return [];
+  const ham = diziYap(t.mesajlar);
+  const sonuc = [];
+  const gorulen = new Set();
+
+  ham.forEach((m, idx) => {
+    if (!m || !m.metin) return;
+    const id = String(m.id || `msg_${t.id || "0"}_${idx}`);
+    if (gorulen.has(id)) return;
+    gorulen.add(id);
+    sonuc.push({
+      id,
+      gonderen: m.gonderen === "musteri" ? "musteri" : "uzman",
+      metin: String(m.metin),
+      tarih: String(m.tarih || "")
+    });
+  });
+
+  if (sonuc.length === 0 && t.cevap && String(t.cevap).trim() !== "") {
+    sonuc.push({
+      id: `legacy_cevap_${t.id || "0"}`,
+      gonderen: "uzman",
+      metin: String(t.cevap),
+      tarih: String(t.cevapTarihi || t.tarih || "")
+    });
+  }
+
+  return sonuc.slice(-MAX_TALEP_MESAJ);
+}
+
+function mesajlariBirlestir(eskiTalep, yeniTalep) {
+  const liste1 = talepMesajlariniAl(eskiTalep);
+  const liste2 = talepMesajlariniAl(yeniTalep);
+  const harita = new Map();
+
+  [...liste1, ...liste2].forEach(m => {
+    if (!m || !m.metin) return;
+    const anahtar = m.id || `${m.gonderen}|${m.tarih}|${m.metin}`;
+    if (!harita.has(anahtar)) {
+      harita.set(anahtar, m);
+    }
+  });
+
+  return Array.from(harita.values()).slice(-MAX_TALEP_MESAJ);
 }
 
 function yerelOku() {
@@ -106,6 +162,8 @@ function veriyiBirlestir(gelen) {
 
     const onceki = talepHaritasi.get(idStr);
     if (!onceki) {
+      const mesajlar = talepMesajlariniAl(t);
+      const sonUzman = [...mesajlar].reverse().find(m => m.gonderen === "uzman");
       talepHaritasi.set(idStr, {
         id: idStr,
         kod: t.kod || "",
@@ -115,16 +173,24 @@ function veriyiBirlestir(gelen) {
         hizmet: t.hizmet || "",
         butce: Number(t.butce || 0),
         not: t.not || "",
-        cevap: t.cevap || "",
+        cevap: sonUzman ? sonUzman.metin : (t.cevap || ""),
         durum: t.durum || "Yeni Talep",
         tarih: t.tarih || "",
         cihaz: t.cihaz || "",
-        cevapTarihi: t.cevapTarihi || "",
-        satisaIslendi: Boolean(t.satisaIslendi)
+        cevapTarihi: sonUzman ? sonUzman.tarih : (t.cevapTarihi || ""),
+        satisaIslendi: Boolean(t.satisaIslendi),
+        mesajlar
       });
     } else {
-      const yeniCevap = (t.cevap !== undefined && t.cevap !== "") ? t.cevap : (onceki.cevap || "");
-      const yeniDurum = (t.durum && t.durum !== "Yeni Talep") ? t.durum : (onceki.durum || "Yeni Talep");
+      const birlesikMesajlar = mesajlariBirlestir(onceki, t);
+      const sonUzman = [...birlesikMesajlar].reverse().find(m => m.gonderen === "uzman");
+      const sonMesaj = birlesikMesajlar[birlesikMesajlar.length - 1];
+      let yeniDurum = (t.durum && t.durum !== "Yeni Talep") ? t.durum : (onceki.durum || "Yeni Talep");
+
+      if (yeniDurum !== "Anlaşma / Satış" && sonMesaj) {
+        yeniDurum = sonMesaj.gonderen === "uzman" ? "Teklif Yollandı" : "Görüşülüyor";
+      }
+
       talepHaritasi.set(idStr, {
         id: idStr,
         kod: t.kod || onceki.kod,
@@ -134,12 +200,13 @@ function veriyiBirlestir(gelen) {
         hizmet: t.hizmet || onceki.hizmet,
         butce: Number(t.butce ?? onceki.butce ?? 0),
         not: t.not || onceki.not,
-        cevap: yeniCevap,
+        cevap: sonUzman ? sonUzman.metin : (t.cevap || onceki.cevap || ""),
         durum: yeniDurum,
         tarih: t.tarih || onceki.tarih,
         cihaz: t.cihaz || onceki.cihaz,
-        cevapTarihi: t.cevapTarihi || onceki.cevapTarihi || "",
-        satisaIslendi: Boolean(t.satisaIslendi || onceki.satisaIslendi)
+        cevapTarihi: sonUzman ? sonUzman.tarih : (t.cevapTarihi || onceki.cevapTarihi || ""),
+        satisaIslendi: Boolean(t.satisaIslendi || onceki.satisaIslendi),
+        mesajlar: birlesikMesajlar
       });
     }
   });
@@ -313,11 +380,7 @@ function yoneticiSuAnYaziyorMu() {
   if (!liste) return false;
   const kutular = liste.querySelectorAll("input[id^='cevapInp_']");
   for (const inp of kutular) {
-    const idStr = inp.id.replace("cevapInp_", "");
-    const kayitli = diziYap(veriDurumu.talepler).find(t => String(t.id) === idStr);
-    if (kayitli && inp.value.trim() !== String(kayitli.cevap || "").trim()) {
-      return true;
-    }
+    if (inp.value.trim() !== "") return true;
   }
   return false;
 }
@@ -385,33 +448,63 @@ async function gelenTrafigiIsle() {
   }
 }
 
+function yoneticiMesajGecmisiHtml(t) {
+  const mesajlar = talepMesajlariniAl(t);
+  if (mesajlar.length === 0) {
+    return `<div class="text-muted small py-1">Henüz mesaj geçmişi yok. Müşteriye ilk cevabınızı aşağıdan gönderebilirsiniz.</div>`;
+  }
+  return mesajlar.map(m => {
+    const uzmanMi = m.gonderen === "uzman";
+    return `
+      <div class="d-flex flex-column ${uzmanMi ? "align-items-end" : "align-items-start"} mb-2">
+        <div class="px-3 py-2 rounded-3 small ${uzmanMi ? "bg-primary text-white" : "bg-white border text-dark"}" style="max-width: 85%;">
+          <div class="fw-semibold mb-1" style="font-size: 0.72rem; opacity: 0.85;">
+            ${uzmanMi ? "Uzman (Siz)" : htmlGuvenli(t.ad || "Müşteri")} • ${htmlGuvenli(m.tarih)}
+          </div>
+          <div>${htmlGuvenli(m.metin)}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
 function tekTalepKartiHtml(t, kampanyaOpsiyonlari) {
   const idStr = String(t.id);
+  const mesajlar = talepMesajlariniAl(t);
+  const mesajImza = JSON.stringify(mesajlar.map(m => m.id));
+  const limitDoldu = mesajlar.length >= MAX_TALEP_MESAJ;
+
   return `
     <div id="talepKart_${idStr}" class="border rounded-3 p-3 bg-light">
       <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
         <div>
-          <span class="badge bg-dark me-1">${t.kod}</span>
-          <span id="talepDurumRozet_${idStr}" class="badge ${talepRozetRengi(t.durum)}">${t.durum || "Yeni Talep"}</span>
-          <strong class="ms-2">${t.ad}</strong>
-          <span class="text-muted small">• ${t.sirket} (${t.iletisim || "İletişim yok"})</span>
+          <span class="badge bg-dark me-1">${htmlGuvenli(t.kod)}</span>
+          <span id="talepDurumRozet_${idStr}" class="badge ${talepRozetRengi(t.durum)}">${htmlGuvenli(t.durum || "Yeni Talep")}</span>
+          <strong class="ms-2">${htmlGuvenli(t.ad)}</strong>
+          <span class="text-muted small">• ${htmlGuvenli(t.sirket)} (${htmlGuvenli(t.iletisim || "İletişim yok")})</span>
         </div>
-        <div class="small text-muted">${t.tarih} • ${t.cihaz || ""}</div>
+        <div class="small text-muted">${htmlGuvenli(t.tarih)} • ${htmlGuvenli(t.cihaz || "")}</div>
       </div>
 
       <div class="row g-2 small mb-2">
-        <div class="col-md-4"><strong>Hizmet:</strong> ${t.hizmet}</div>
+        <div class="col-md-4"><strong>Hizmet:</strong> ${htmlGuvenli(t.hizmet)}</div>
         <div class="col-md-3"><strong>Tahmini Bütçe:</strong> ${formatSayi(t.butce || 0)} TL</div>
-        <div class="col-md-5"><strong>Not:</strong> ${t.not || "-"}</div>
+        <div class="col-md-5"><strong>İlk Talep Notu:</strong> ${htmlGuvenli(t.not || "-")}</div>
       </div>
 
       <div class="mb-2">
-        <label class="form-label small fw-semibold mb-1">Uzman Cevabı / Teklif Metni</label>
-        <div class="input-group input-group-sm">
-          <input type="text" id="cevapInp_${idStr}" class="form-control bg-white" value="${String(t.cevap || "").replace(/"/g, "&quot;")}" placeholder="Müşteriye göndereceğiniz cevabı veya teklifi yazın...">
-          <button type="button" id="cevapBtn_${idStr}" class="btn btn-primary" onclick="talepCevapla('${idStr}')">Cevabı Kaydet ve Gönder</button>
+        <div class="d-flex justify-content-between align-items-center mb-1">
+          <label class="form-label small fw-semibold mb-0">Mesajlaşma Geçmişi &amp; Uzman Cevabı</label>
+          <span id="talepMesajSayac_${idStr}" class="badge bg-secondary-subtle text-dark">${mesajlar.length}/${MAX_TALEP_MESAJ} mesaj</span>
         </div>
-        <div id="cevapBilgi_${idStr}" class="form-text text-success">${t.cevapTarihi ? `Müşteriye iletildi (${t.cevapTarihi})` : ""}</div>
+        <div id="talepMesajAlani_${idStr}" data-mesaj-imza="${htmlGuvenli(mesajImza)}" class="border rounded-3 p-2 mb-2" style="background:#f1f3f5; max-height: 220px; overflow-y: auto;">
+          ${yoneticiMesajGecmisiHtml(t)}
+        </div>
+        <div class="input-group input-group-sm">
+          <input type="text" id="cevapInp_${idStr}" class="form-control bg-white" ${limitDoldu ? "disabled" : ""} placeholder="${limitDoldu ? "Mesaj sınırına ulaşıldı (50/50)" : "Müşteriye göndereceğiniz cevabı veya yeni mesajı yazın..."}" onkeydown="if(event.key==='Enter'){event.preventDefault();talepCevapla('${idStr}');}">
+          <button type="button" id="cevapBtn_${idStr}" class="btn btn-primary" ${limitDoldu ? "disabled" : ""} onclick="talepCevapla('${idStr}')">Cevabı Kaydet ve Gönder</button>
+        </div>
+        <div id="cevapBilgi_${idStr}" class="form-text text-success">${t.cevapTarihi ? `Son mesaj müşteriye iletildi (${htmlGuvenli(t.cevapTarihi)})` : ""}</div>
       </div>
 
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
@@ -443,16 +536,49 @@ function talepleriTamCiz() {
   }
 
   const kampanyaOpsiyonlari = veriDurumu.kampanyalar
-    .map(k => `<option value="${k.id}">${k.ad}</option>`)
+    .map(k => `<option value="${k.id}">${htmlGuvenli(k.ad)}</option>`)
     .join("");
 
   liste.innerHTML = talepler.map(t => tekTalepKartiHtml(t, kampanyaOpsiyonlari)).join("");
+  talepler.forEach(t => {
+    const alan = document.getElementById("talepMesajAlani_" + String(t.id));
+    if (alan) alan.scrollTop = alan.scrollHeight;
+  });
+}
+
+function mevcutTalepMesajlariniGuncelle() {
+  const talepler = diziYap(veriDurumu.talepler);
+  talepler.forEach(t => {
+    const idStr = String(t.id);
+    const alan = document.getElementById("talepMesajAlani_" + idStr);
+    if (!alan) return;
+
+    const mesajlar = talepMesajlariniAl(t);
+    const yeniImza = JSON.stringify(mesajlar.map(m => m.id));
+    if (alan.getAttribute("data-mesaj-imza") === yeniImza) return;
+
+    alan.setAttribute("data-mesaj-imza", yeniImza);
+    alan.innerHTML = yoneticiMesajGecmisiHtml(t);
+    alan.scrollTop = alan.scrollHeight;
+
+    const rozet = document.getElementById("talepDurumRozet_" + idStr);
+    if (rozet) {
+      rozet.className = `badge ${talepRozetRengi(t.durum)}`;
+      rozet.textContent = t.durum || "Yeni Talep";
+    }
+    const sayacEl = document.getElementById("talepMesajSayac_" + idStr);
+    if (sayacEl) {
+      sayacEl.textContent = `${mesajlar.length}/${MAX_TALEP_MESAJ} mesaj`;
+    }
+  });
 }
 
 function sadeceYeniTalepleriEkle() {
   const liste = document.getElementById("talepListesi");
   const sayac = document.getElementById("talepSayacRozet");
   if (!liste) return;
+
+  mevcutTalepMesajlariniGuncelle();
 
   const talepler = diziYap(veriDurumu.talepler);
   const yeniGelenler = talepler.filter(t => !document.getElementById("talepKart_" + String(t.id)));
@@ -470,7 +596,7 @@ function sadeceYeniTalepleriEkle() {
   if (bosUyari) bosUyari.remove();
 
   const kampanyaOpsiyonlari = veriDurumu.kampanyalar
-    .map(k => `<option value="${k.id}">${k.ad}</option>`)
+    .map(k => `<option value="${k.id}">${htmlGuvenli(k.ad)}</option>`)
     .join("");
 
   const html = yeniGelenler.map(t => tekTalepKartiHtml(t, kampanyaOpsiyonlari)).join("");
@@ -485,10 +611,16 @@ window.talepCevapla = async function(id) {
   const rozet = document.getElementById("talepDurumRozet_" + idStr);
   if (!input) return;
 
-  const yeniCevap = input.value.trim();
-  const yeniDurum = yeniCevap ? "Teklif Yollandı" : "Görüşülüyor";
-  const gonderimZamani = tarihSaat();
+  const yeniMesajMetni = input.value.trim();
+  if (!yeniMesajMetni) {
+    if (bilgi) {
+      bilgi.className = "form-text text-danger fw-semibold";
+      bilgi.textContent = "Lütfen göndermek için bir cevap yazın.";
+    }
+    return;
+  }
 
+  const gonderimZamani = tarihSaat();
   kayitKilitli = true;
   if (btn) {
     btn.disabled = true;
@@ -497,16 +629,35 @@ window.talepCevapla = async function(id) {
 
   try {
     await buluttanCek();
-    let guncelTalep = diziYap(veriDurumu.talepler).find(t => String(t.id) === idStr);
-    if (guncelTalep) {
-      guncelTalep.cevap = yeniCevap;
-      guncelTalep.durum = yeniDurum;
-      guncelTalep.cevapTarihi = gonderimZamani;
+    const guncelTalep = diziYap(veriDurumu.talepler).find(t => String(t.id) === idStr);
+    if (!guncelTalep) return;
+
+    const mevcutMesajlar = talepMesajlariniAl(guncelTalep);
+    if (mevcutMesajlar.length >= MAX_TALEP_MESAJ) {
+      if (bilgi) {
+        bilgi.className = "form-text text-danger fw-semibold";
+        bilgi.textContent = `Bu talep için maksimum ${MAX_TALEP_MESAJ} mesaj sınırına ulaşıldı.`;
+      }
+      return;
+    }
+
+    const yeniMesajObj = {
+      id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      gonderen: "uzman",
+      metin: yeniMesajMetni,
+      tarih: gonderimZamani
+    };
+
+    guncelTalep.mesajlar = [...mevcutMesajlar, yeniMesajObj];
+    guncelTalep.cevap = yeniMesajMetni;
+    guncelTalep.cevapTarihi = gonderimZamani;
+    if (guncelTalep.durum !== "Anlaşma / Satış") {
+      guncelTalep.durum = "Teklif Yollandı";
     }
 
     const taban = bulutUrlAl();
     let bulutBasarili = false;
-    if (taban && guncelTalep) {
+    if (taban) {
       const r1 = await fetch(`${taban}/ms124_veri/taleplerById/${encodeURIComponent(idStr)}.json`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -516,9 +667,12 @@ window.talepCevapla = async function(id) {
       bulutBasarili = r1.ok || r2;
     }
 
+    input.value = "";
+    mevcutTalepMesajlariniGuncelle();
+
     if (rozet) {
-      rozet.className = `badge ${talepRozetRengi(yeniDurum)}`;
-      rozet.textContent = yeniDurum;
+      rozet.className = `badge ${talepRozetRengi(guncelTalep.durum)}`;
+      rozet.textContent = guncelTalep.durum;
     }
     if (bilgi) {
       if (bulutBasarili) {
@@ -526,7 +680,7 @@ window.talepCevapla = async function(id) {
         bilgi.textContent = `✓ Müşteriye iletildi (${gonderimZamani})`;
       } else {
         bilgi.className = "form-text text-danger fw-semibold";
-        bilgi.textContent = "Uyarı: Bulut bağlantısına yazılamadı, internet veya Firebase ayarını kontrol edin.";
+        bilgi.textContent = "Uyarı: Bulut bağlantısına yazılamadı, internet bağlantınızı kontrol edin.";
       }
     }
   } finally {
@@ -669,9 +823,9 @@ function arayuzuTamCiz() {
 
     const tr = document.createElement("tr");
     tr.innerHTML = `
-      <td class="fw-semibold">${k.ad}</td>
-      <td><span class="badge bg-light text-dark border">${kanalEtiketi(k.kanal)}</span></td>
-      <td>${k.model}</td>
+      <td class="fw-semibold">${htmlGuvenli(k.ad)}</td>
+      <td><span class="badge bg-light text-dark border">${htmlGuvenli(kanalEtiketi(k.kanal))}</span></td>
+      <td>${htmlGuvenli(k.model)}</td>
       <td>${formatSayi(gosterim)}</td>
       <td class="fw-bold text-primary">${formatSayi(tiklanma)}</td>
       <td>%${ctr}</td>
@@ -693,11 +847,11 @@ function arayuzuTamCiz() {
     const temizKaynak = (l.kaynak || "").replace("Google AdWords", "Google Ads");
     return `
       <tr>
-        <td>${l.tarih}</td>
-        <td><code>${temizKaynak}</code></td>
-        <td>${l.kampanya}</td>
-        <td>${l.cihaz}</td>
-        <td><span class="badge bg-success-subtle text-success border border-success-subtle">${l.tur}</span></td>
+        <td>${htmlGuvenli(l.tarih)}</td>
+        <td><code>${htmlGuvenli(temizKaynak)}</code></td>
+        <td>${htmlGuvenli(l.kampanya)}</td>
+        <td>${htmlGuvenli(l.cihaz)}</td>
+        <td><span class="badge bg-success-subtle text-success border border-success-subtle">${htmlGuvenli(l.tur)}</span></td>
       </tr>
     `;
   }).join("");
@@ -765,7 +919,7 @@ function aracListesiniDoldur() {
   if (!secici) return;
   const oncekiSecim = secici.value;
   secici.innerHTML = veriDurumu.kampanyalar.map(k =>
-    `<option value="${k.id}">${k.ad} (${kanalEtiketi(k.kanal)})</option>`
+    `<option value="${k.id}">${htmlGuvenli(k.ad)} (${htmlGuvenli(kanalEtiketi(k.kanal))})</option>`
   ).join("");
 
   if (oncekiSecim && veriDurumu.kampanyalar.some(k => String(k.id) === String(oncekiSecim))) {
@@ -784,8 +938,8 @@ function aracKodlariniUret() {
 
   document.getElementById("aracTakipLink").value = takipUrl;
   document.getElementById("aracQrImg").src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(takipUrl)}`;
-  document.getElementById("aracBannerKod").value = `<a href="${takipUrl}" target="_blank"><img src="https://via.placeholder.com/728x90?text=${encodeURIComponent(kamp.ad)}" alt="${kamp.ad}"></a>`;
-  document.getElementById("aracTextKod").value = `<a href="${takipUrl}" target="_blank" rel="sponsored">${kamp.ad} - Kampanyayı İncele</a>`;
+  document.getElementById("aracBannerKod").value = `<a href="${takipUrl}" target="_blank"><img src="https://via.placeholder.com/728x90?text=${encodeURIComponent(kamp.ad)}" alt="${htmlGuvenli(kamp.ad)}"></a>`;
+  document.getElementById("aracTextKod").value = `<a href="${takipUrl}" target="_blank" rel="sponsored">${htmlGuvenli(kamp.ad)} - Kampanyayı İncele</a>`;
 }
 
 window.aracaSec = function(id) {
@@ -872,46 +1026,220 @@ function musteriKayitliKodlar() {
   return Array.from(kodlar);
 }
 
+function talepHatirlatmaNotlariniEkle() {
+  const formEl = document.getElementById("donusumForm");
+  if (formEl && !document.getElementById("talepFormNotUyari")) {
+    const notDiv = document.createElement("div");
+    notDiv.id = "talepFormNotUyari";
+    notDiv.className = "alert alert-warning py-2 px-3 small mt-3 mb-0";
+    notDiv.innerHTML = `<strong>Not:</strong> Talep gönderdikten sonra ekranda çıkacak <strong>Talep Numaranızı (ör. TLP-1234)</strong> mutlaka unutmayın veya bir yere not alın. Uzman cevabını görmek ve karşılıklı mesajlaşmak için aşağıdaki sorgulama bölümünden bu numara ile erişeceksiniz.`;
+    formEl.insertAdjacentElement("afterend", notDiv);
+  }
+
+  const sorguInp = document.getElementById("sorguKodInput");
+  if (sorguInp && !document.getElementById("talepSorguNotUyari")) {
+    const grup = sorguInp.closest(".input-group") || sorguInp.parentElement;
+    if (grup) {
+      const infoDiv = document.createElement("div");
+      infoDiv.id = "talepSorguNotUyari";
+      infoDiv.className = "form-text text-muted mb-2";
+      infoDiv.innerHTML = `Not aldığınız talep numaranızı girerek uzman yanıtını görüntüleyebilir ve karşılıklı mesajlaşabilirsiniz.`;
+      grup.insertAdjacentElement("beforebegin", infoDiv);
+    }
+  }
+}
+
+function musteriSohbetBalonlariHtml(bulunan) {
+  const mesajlar = talepMesajlariniAl(bulunan);
+  if (mesajlar.length === 0) {
+    return `<div class="text-muted small">Talebiniz inceleniyor, uzman yanıtı geldiğinde buradan karşılıklı mesajlaşabilirsiniz.</div>`;
+  }
+  return mesajlar.map(m => {
+    const musteriMi = m.gonderen === "musteri";
+    return `
+      <div class="d-flex flex-column ${musteriMi ? "align-items-end" : "align-items-start"} mb-2">
+        <div class="px-3 py-2 rounded-3 small ${musteriMi ? "bg-dark text-white" : "bg-primary text-white"}" style="max-width: 85%;">
+          <div class="fw-semibold mb-1" style="font-size: 0.72rem; opacity: 0.85;">
+            ${musteriMi ? "Siz" : "Uzman Yanıtı"} • ${htmlGuvenli(m.tarih)}
+          </div>
+          <div>${htmlGuvenli(m.metin)}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
 function musteriCevapKutusunuGoster(bulunanListesi) {
   const sonucEl = document.getElementById("talepSorguSonuc");
   const frmSonucEl = document.getElementById("frmSonuc");
   if (!sonucEl || !Array.isArray(bulunanListesi) || bulunanListesi.length === 0) return;
 
-  const cevapImza = JSON.stringify(bulunanListesi.map(b => [b.kod, b.durum, b.cevap, b.cevapTarihi]));
-  if (cevapImza === sonMusteriCevapImza) return;
-  sonMusteriCevapImza = cevapImza;
+  sonucEl.querySelectorAll(":not([id^='musteriTalepKart_'])").forEach(el => el.remove());
 
-  sonucEl.innerHTML = bulunanListesi.map(bulunan => `
-    <div class="border rounded-3 p-3 bg-light mb-2">
-      <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
-        <strong>${bulunan.kod} — ${bulunan.ad} (${bulunan.sirket})</strong>
-        <span class="badge ${talepRozetRengi(bulunan.durum)}">${bulunan.durum || "Yeni Talep"}</span>
-      </div>
-      <div class="text-muted mb-2">Hizmet: ${bulunan.hizmet} • Tarih: ${bulunan.tarih}</div>
-      <div class="p-2 bg-white border rounded ${bulunan.cevap ? "border-primary shadow-sm" : ""}">
-        <div class="d-flex justify-content-between align-items-center">
-          <strong>Uzman Cevabı / Teklif:</strong>
-          ${bulunan.cevapTarihi ? `<span class="badge bg-success-subtle text-success">${bulunan.cevapTarihi}</span>` : ""}
-        </div>
-        <div class="mt-1 ${bulunan.cevap ? "text-dark fw-semibold" : "text-muted"}">
-          ${bulunan.cevap ? bulunan.cevap : "Talebiniz inceleniyor, uzman yanıtı geldiğinde otomatik olarak burada görünecektir."}
-        </div>
-      </div>
-    </div>
-  `).join("");
+  bulunanListesi.forEach(bulunan => {
+    const kod = String(bulunan.kod || "").toUpperCase();
+    const mesajlar = talepMesajlariniAl(bulunan);
+    const uzmanCevapVerdiMi = mesajlar.some(m => m.gonderen === "uzman") || Boolean(bulunan.cevap && String(bulunan.cevap).trim());
+    const limitDoldu = mesajlar.length >= MAX_TALEP_MESAJ;
+    const mesajImza = JSON.stringify([bulunan.durum, uzmanCevapVerdiMi, mesajlar.map(m => m.id)]);
 
-  const ilkCevapli = bulunanListesi.find(b => b.cevap && String(b.cevap).trim() !== "");
+    let kart = document.getElementById("musteriTalepKart_" + kod);
+    if (!kart) {
+      const div = document.createElement("div");
+      div.id = "musteriTalepKart_" + kod;
+      div.className = "border rounded-3 p-3 bg-light mb-2";
+      div.setAttribute("data-musteri-imza", mesajImza);
+      div.innerHTML = `
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+          <strong>${htmlGuvenli(kod)} — ${htmlGuvenli(bulunan.ad)} (${htmlGuvenli(bulunan.sirket)})</strong>
+          <span id="musteriDurumRozet_${kod}" class="badge ${talepRozetRengi(bulunan.durum)}">${htmlGuvenli(bulunan.durum || "Yeni Talep")}</span>
+        </div>
+        <div class="text-muted small mb-1">Hizmet: ${htmlGuvenli(bulunan.hizmet)} • Tarih: ${htmlGuvenli(bulunan.tarih)}</div>
+        <div class="small text-secondary mb-2">Sohbete tekrar erişmek için <strong>${htmlGuvenli(kod)}</strong> numaranızı not almayı unutmayın.</div>
+        <div id="musteriMesajAlani_${kod}" class="p-2 bg-white border rounded ${uzmanCevapVerdiMi ? "border-primary shadow-sm" : ""}" style="max-height: 240px; overflow-y: auto;">
+          ${musteriSohbetBalonlariHtml(bulunan)}
+        </div>
+        <div id="musteriCevapFormAlani_${kod}" class="mt-2 ${uzmanCevapVerdiMi ? "" : "d-none"}">
+          <div class="d-flex justify-content-between align-items-center mb-1">
+            <span class="small fw-semibold text-primary">Uzmana Yanıt Gönder</span>
+            <span id="musteriMesajSayac_${kod}" class="badge bg-secondary-subtle text-dark">${mesajlar.length}/${MAX_TALEP_MESAJ}</span>
+          </div>
+          <div class="input-group input-group-sm">
+            <input type="text" id="musteriMesajInp_${kod}" class="form-control bg-white" ${limitDoldu ? "disabled" : ""} placeholder="${limitDoldu ? "Mesaj sınırına ulaşıldı (50/50)" : "Uzmana yeni mesajınızı yazın..."}" onkeydown="if(event.key==='Enter'){event.preventDefault();musteriMesajGonder('${kod}');}">
+            <button type="button" id="musteriMesajBtn_${kod}" class="btn btn-primary" ${limitDoldu ? "disabled" : ""} onclick="musteriMesajGonder('${kod}')">Gönder</button>
+          </div>
+          <div id="musteriMesajBilgi_${kod}" class="form-text"></div>
+        </div>
+      `;
+      sonucEl.prepend(div);
+      const mesajAlani = document.getElementById("musteriMesajAlani_" + kod);
+      if (mesajAlani) mesajAlani.scrollTop = mesajAlani.scrollHeight;
+    } else if (kart.getAttribute("data-musteri-imza") !== mesajImza) {
+      kart.setAttribute("data-musteri-imza", mesajImza);
+      const rozet = document.getElementById("musteriDurumRozet_" + kod);
+      if (rozet) {
+        rozet.className = `badge ${talepRozetRengi(bulunan.durum)}`;
+        rozet.textContent = bulunan.durum || "Yeni Talep";
+      }
+      const mesajAlani = document.getElementById("musteriMesajAlani_" + kod);
+      if (mesajAlani) {
+        if (uzmanCevapVerdiMi) mesajAlani.classList.add("border-primary", "shadow-sm");
+        mesajAlani.innerHTML = musteriSohbetBalonlariHtml(bulunan);
+        mesajAlani.scrollTop = mesajAlani.scrollHeight;
+      }
+      const formAlani = document.getElementById("musteriCevapFormAlani_" + kod);
+      if (formAlani && uzmanCevapVerdiMi) {
+        formAlani.classList.remove("d-none");
+      }
+      const sayacEl = document.getElementById("musteriMesajSayac_" + kod);
+      if (sayacEl) {
+        sayacEl.textContent = `${mesajlar.length}/${MAX_TALEP_MESAJ}`;
+      }
+    }
+  });
+
+  const ilkCevapli = bulunanListesi.find(b => {
+    const mesajlar = talepMesajlariniAl(b);
+    return mesajlar.some(m => m.gonderen === "uzman") || (b.cevap && String(b.cevap).trim() !== "");
+  });
   if (ilkCevapli && frmSonucEl) {
+    const mesajlar = talepMesajlariniAl(ilkCevapli);
+    const sonUzman = [...mesajlar].reverse().find(m => m.gonderen === "uzman");
+    const gosterilecekMetin = sonUzman ? sonUzman.metin : ilkCevapli.cevap;
     frmSonucEl.className = "alert alert-primary mt-3 mb-0 small";
     frmSonucEl.innerHTML = `
-      <div class="fw-bold mb-1">Uzman Yanıtı Geldi (${ilkCevapli.kod})</div>
-      <div>${ilkCevapli.cevap}</div>
+      <div class="fw-bold mb-1">Uzman Yanıtı Geldi (${htmlGuvenli(ilkCevapli.kod)})</div>
+      <div class="mb-1">${htmlGuvenli(gosterilecekMetin)}</div>
+      <div class="text-muted">Talep numaranızı (<strong>${htmlGuvenli(ilkCevapli.kod)}</strong>) unutmayın; aşağıdaki sohbet alanından cevap yazabilirsiniz.</div>
     `;
     frmSonucEl.classList.remove("d-none");
   }
 }
 
+window.musteriMesajGonder = async function(kod) {
+  const temizKod = String(kod || "").trim().toUpperCase();
+  const inp = document.getElementById("musteriMesajInp_" + temizKod);
+  const btn = document.getElementById("musteriMesajBtn_" + temizKod);
+  const bilgi = document.getElementById("musteriMesajBilgi_" + temizKod);
+  if (!inp) return;
+
+  const metin = inp.value.trim();
+  if (!metin) {
+    if (bilgi) {
+      bilgi.className = "form-text text-danger";
+      bilgi.textContent = "Lütfen mesajınızı yazın.";
+    }
+    return;
+  }
+
+  const gonderimZamani = tarihSaat();
+  kayitKilitli = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Gönderiliyor...";
+  }
+
+  try {
+    await buluttanCek();
+    const talep = diziYap(veriDurumu.talepler).find(t => String(t.kod || "").toUpperCase() === temizKod);
+    if (!talep) return;
+
+    const mevcutMesajlar = talepMesajlariniAl(talep);
+    if (mevcutMesajlar.length >= MAX_TALEP_MESAJ) {
+      if (bilgi) {
+        bilgi.className = "form-text text-danger";
+        bilgi.textContent = `Maksimum ${MAX_TALEP_MESAJ} mesaj sınırına ulaşıldı.`;
+      }
+      return;
+    }
+
+    const yeniMesaj = {
+      id: "msg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+      gonderen: "musteri",
+      metin,
+      tarih: gonderimZamani
+    };
+
+    talep.mesajlar = [...mevcutMesajlar, yeniMesaj];
+    if (talep.durum !== "Anlaşma / Satış") {
+      talep.durum = "Görüşülüyor";
+    }
+
+    const taban = bulutUrlAl();
+    let bulutOk = false;
+    if (taban) {
+      const r1 = await fetch(`${taban}/ms124_veri/taleplerById/${encodeURIComponent(String(talep.id))}.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(talep)
+      });
+      const r2 = await veriyiKaydet();
+      bulutOk = r1.ok || r2;
+    }
+
+    inp.value = "";
+    musteriCevapKutusunuGoster([talep]);
+
+    if (bilgi) {
+      if (bulutOk) {
+        bilgi.className = "form-text text-success fw-semibold";
+        bilgi.textContent = `✓ Mesajınız uzmana iletildi (${gonderimZamani})`;
+      } else {
+        bilgi.className = "form-text text-danger";
+        bilgi.textContent = "Bağlantı hatası: Mesaj gönderilemedi.";
+      }
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Gönder";
+    }
+    setTimeout(() => { kayitKilitli = false; }, 1000);
+  }
+};
+
 async function musteriTalebiOtomatikKontrol() {
+  if (kayitKilitli) return;
   const sorguInp = document.getElementById("sorguKodInput");
   const sonucEl = document.getElementById("talepSorguSonuc");
   if (!sorguInp || !sonucEl) return;
@@ -1039,10 +1367,11 @@ if (btnTalepSorgula) {
     musteriKodunuKaydet(kod);
     const bulunan = diziYap(veriDurumu.talepler).find(t => String(t.kod || "").toUpperCase() === kod);
     if (!bulunan) {
-      sonucEl.innerHTML = `<span class="text-danger"><strong>${kod}</strong> koduna ait talep bulunamadı.</span>`;
+      sonucEl.innerHTML = `<span class="text-danger"><strong>${htmlGuvenli(kod)}</strong> koduna ait talep bulunamadı.</span>`;
       return;
     }
-    sonMusteriCevapImza = "";
+    const eskiKart = document.getElementById("musteriTalepKart_" + kod);
+    if (eskiKart) eskiKart.remove();
     musteriCevapKutusunuGoster([bulunan]);
   });
 }
@@ -1079,7 +1408,8 @@ if (form) {
       durum: "Yeni Talep",
       tarih,
       cihaz,
-      satisaIslendi: false
+      satisaIslendi: false,
+      mesajlar: []
     };
 
     veriDurumu.talepler.unshift(yeniTalep);
@@ -1106,18 +1436,21 @@ if (form) {
     const sonuc = document.getElementById("frmSonuc");
     if (sonuc) {
       sonuc.className = "alert alert-success mt-3 mb-0 small";
-      sonuc.innerHTML = `Talebiniz alındı! Talep Kodunuz: <strong>${kod}</strong>. Uzman yanıtı geldiğinde hem burada hem aşağıdaki <em>Talep Durumu ve Uzman Cevabı</em> kutusunda otomatik görünecektir.`;
+      sonuc.innerHTML = `
+        <div class="fw-bold mb-1">Talebiniz alındı! Talep Numaranız: <span class="badge bg-dark">${kod}</span></div>
+        <div><strong>Önemli Not:</strong> Talep numaranızı unutmayın veya mutlaka bir yere not alın. Uzman yanıtı geldiğinde ve karşılıklı mesajlaşmaya devam etmek istediğinizde aşağıdaki <em>Talep Durumu ve Uzman Cevabı</em> bölümünden bu numara ile erişeceksiniz.</div>
+      `;
       sonuc.classList.remove("d-none");
     }
     const sorguInp = document.getElementById("sorguKodInput");
     if (sorguInp) sorguInp.value = kod;
-    sonMusteriCevapImza = "";
     musteriCevapKutusunuGoster([yeniTalep]);
     this.reset();
   });
 }
 
 (async function baslat() {
+  talepHatirlatmaNotlariniEkle();
   await buluttanCek();
   await gelenTrafigiIsle();
   arayuzuTamCiz();
