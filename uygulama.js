@@ -1,6 +1,6 @@
-const FIREBASE_URL = "https://GERCEK_FIREBASE_DATABASE_URL.firebaseio.com";
-const YEREL_ANAHTAR = "ms124_panel_kayit_v3";
-
+const VARSAYILAN_BULUT_URL = "";
+const BULUT_ANAHTAR = "ms124_bulut_url_v1";
+const YEREL_ANAHTAR = "ms124_panel_kayit_v4";
 const AKTIF_SITE_URL = "https://kampanyanaliz.netlify.app/";
 
 const baslangicVerisi = {
@@ -73,17 +73,32 @@ const baslangicVerisi = {
     }
   ],
   loglar: [],
+  talepler: [],
   ekstraDonusum: 0
 };
 
 try {
-  localStorage.removeItem("ms124_panel_kayit_v1");
-  localStorage.removeItem("ms124_panel_kayit_v2");
+  ["ms124_panel_kayit_v1", "ms124_panel_kayit_v2", "ms124_panel_kayit_v3"].forEach(k => localStorage.removeItem(k));
 } catch (e) {}
 
 let veriDurumu = yerelOku();
 let barGrafik = null;
 let pastaGrafik = null;
+
+function bulutUrlAl() {
+  try {
+    const kayitli = (localStorage.getItem(BULUT_ANAHTAR) || "").trim().replace(/\/$/, "");
+    if (kayitli) return kayitli;
+  } catch (e) {}
+  return VARSAYILAN_BULUT_URL.trim().replace(/\/$/, "");
+}
+
+function gecerliBulutTabani() {
+  const url = bulutUrlAl();
+  if (!url) return "";
+  if (url.includes("GERCEK_FIREBASE_DATABASE_URL") || url.includes("netlify.app")) return "";
+  return url;
+}
 
 function kanalEtiketi(kanal) {
   return kanal === "Google AdWords" ? "Google Ads" : kanal;
@@ -98,6 +113,7 @@ function yerelOku() {
         return {
           kampanyalar: parsed.kampanyalar,
           loglar: Array.isArray(parsed.loglar) ? parsed.loglar : [],
+          talepler: Array.isArray(parsed.talepler) ? parsed.talepler : [],
           ekstraDonusum: Number(parsed.ekstraDonusum || 0)
         };
       }
@@ -106,26 +122,18 @@ function yerelOku() {
   return JSON.parse(JSON.stringify(baslangicVerisi));
 }
 
-function gecerliFirebaseTabani() {
-  if (!FIREBASE_URL) return "";
-  const temiz = FIREBASE_URL.trim().replace(/\/$/, "");
-  if (temiz.includes("GERCEK_FIREBASE_DATABASE_URL") || temiz.includes("netlify.app")) {
-    return "";
-  }
-  return temiz;
-}
-
 async function buluttanCek() {
-  const taban = gecerliFirebaseTabani();
+  const taban = gecerliBulutTabani();
   if (!taban) return;
   try {
-    const cevap = await fetch(taban + "/ms124_veri.json");
+    const cevap = await fetch(taban + "/ms124_veri.json", { cache: "no-store" });
     if (cevap.ok) {
       const gelen = await cevap.json();
       if (gelen && Array.isArray(gelen.kampanyalar)) {
         veriDurumu = {
           kampanyalar: gelen.kampanyalar,
           loglar: Array.isArray(gelen.loglar) ? gelen.loglar : [],
+          talepler: Array.isArray(gelen.talepler) ? gelen.talepler : [],
           ekstraDonusum: Number(gelen.ekstraDonusum || 0)
         };
         localStorage.setItem(YEREL_ANAHTAR, JSON.stringify(veriDurumu));
@@ -136,7 +144,7 @@ async function buluttanCek() {
 
 async function veriyiKaydet() {
   localStorage.setItem(YEREL_ANAHTAR, JSON.stringify(veriDurumu));
-  const taban = gecerliFirebaseTabani();
+  const taban = gecerliBulutTabani();
   if (!taban) return;
   try {
     await fetch(taban + "/ms124_veri.json", {
@@ -158,25 +166,6 @@ function tarihSaat() {
   });
 }
 
-function trafikBilgisiAl() {
-  const params = new URLSearchParams(window.location.search);
-  const gitId = params.get("git") || "";
-  const gclid = params.get("gclid") || "";
-  const utmSource = (params.get("utm_source") || "").toLowerCase();
-  const utmCampaign = params.get("utm_campaign") || "google_ads";
-  const kaynak = utmSource || (gclid || gitId === "101" ? "google" : "dogrudan");
-
-  return {
-    gitId,
-    gclid,
-    utmSource,
-    utmCampaign,
-    kaynak,
-    cihaz: cihazAdi(),
-    tarih: tarihSaat()
-  };
-}
-
 function csvIndirGuvenli(satirlar, dosyaAdi = "kampanya_performans_raporu.csv") {
   const icerik = satirlar
     .map(satir => satir.map(alan => `"${String(alan ?? "").replace(/"/g, '""')}"`).join(";"))
@@ -193,8 +182,13 @@ function csvIndirGuvenli(satirlar, dosyaAdi = "kampanya_performans_raporu.csv") 
 }
 
 async function gelenTrafigiIsle() {
-  const trafik = trafikBilgisiAl();
-  const { gitId, gclid, utmSource, utmCampaign, cihaz, tarih } = trafik;
+  const params = new URLSearchParams(window.location.search);
+  const gitId = params.get("git") || "";
+  const gclid = params.get("gclid") || "";
+  const utmSource = (params.get("utm_source") || "").toLowerCase();
+  const utmCampaign = params.get("utm_campaign") || "google_ads";
+  const cihaz = cihazAdi();
+  const tarih = tarihSaat();
 
   if (!Array.isArray(veriDurumu.loglar)) veriDurumu.loglar = [];
 
@@ -211,25 +205,7 @@ async function gelenTrafigiIsle() {
         tur: "Kampanya Tıklaması"
       });
       await veriyiKaydet();
-
-      const temizHedef = (kampanya.hedefUrl || "").trim().replace(/\/$/, "");
-      const temizAktif = AKTIF_SITE_URL.replace(/\/$/, "");
-      const eskiGithub = "https://ibrahimbayrak06.github.io/ms124-kampanya-analiz";
-      const yonlendirmeEkrani = document.getElementById("yonlendirmeEkrani");
-
-      if (
-        yonlendirmeEkrani &&
-        temizHedef &&
-        temizHedef !== temizAktif &&
-        temizHedef !== eskiGithub &&
-        temizHedef !== window.location.href.split("?")[0].replace(/\/$/, "")
-      ) {
-        yonlendirmeEkrani.classList.remove("d-none");
-        const mesajEl = document.getElementById("yonlendirmeMesaj");
-        if (mesajEl) mesajEl.textContent = "Hedef adrese yönlendiriliyorsunuz...";
-        setTimeout(() => { window.location.href = kampanya.hedefUrl; }, 800);
-        return;
-      }
+      return;
     }
   }
 
@@ -257,8 +233,135 @@ function formatSayi(s) {
   return Math.round(Number(s) || 0).toLocaleString("tr-TR");
 }
 
+function talepRozetRengi(durum) {
+  if (durum === "Anlaşma / Satış") return "bg-success";
+  if (durum === "Teklif Yollandı") return "bg-primary";
+  if (durum === "Görüşülüyor") return "bg-warning text-dark";
+  return "bg-info text-dark";
+}
+
+function talepleriCiz() {
+  const liste = document.getElementById("talepListesi");
+  const sayac = document.getElementById("talepSayacRozet");
+  if (!liste) return;
+
+  const talepler = Array.isArray(veriDurumu.talepler) ? veriDurumu.talepler : [];
+  if (sayac) sayac.textContent = `${talepler.length} Talep`;
+
+  if (talepler.length === 0) {
+    liste.innerHTML = `<div class="border rounded-3 p-3 bg-light text-muted small">Henüz analiz talebi gelmedi. Müşteri sayfasından form gönderildiğinde burada listelenir.</div>`;
+    return;
+  }
+
+  const kampanyaOpsiyonlari = veriDurumu.kampanyalar
+    .map(k => `<option value="${k.id}">${k.ad}</option>`)
+    .join("");
+
+  liste.innerHTML = talepler.map(t => `
+    <div class="border rounded-3 p-3 bg-light">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <span class="badge bg-dark me-1">${t.kod}</span>
+          <span class="badge ${talepRozetRengi(t.durum)}">${t.durum || "Yeni Talep"}</span>
+          <strong class="ms-2">${t.ad}</strong>
+          <span class="text-muted small">• ${t.sirket} (${t.iletisim || "İletişim yok"})</span>
+        </div>
+        <div class="small text-muted">${t.tarih} • ${t.cihaz || ""}</div>
+      </div>
+
+      <div class="row g-2 small mb-2">
+        <div class="col-md-4"><strong>Hizmet:</strong> ${t.hizmet}</div>
+        <div class="col-md-3"><strong>Tahmini Bütçe:</strong> ${formatSayi(t.butce || 0)} TL</div>
+        <div class="col-md-5"><strong>Not:</strong> ${t.not || "-"}</div>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small fw-semibold mb-1">Uzman Cevabı / Teklif Metni</label>
+        <div class="input-group input-group-sm">
+          <input type="text" id="cevapInp_${t.id}" class="form-control bg-white" value="${(t.cevap || "").replace(/"/g, "&quot;")}" placeholder="Müşteriye göndereceğiniz cevabı veya teklifi yazın...">
+          <button type="button" class="btn btn-primary" onclick="talepCevapla('${t.id}')">Cevabı Kaydet</button>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="small fw-semibold text-success">Alışveriş / Gelire İşle:</span>
+          <select id="gelirKamp_${t.id}" class="form-select form-select-sm" style="width:auto;">
+            ${kampanyaOpsiyonlari}
+          </select>
+          <input type="number" id="gelirTutar_${t.id}" class="form-control form-control-sm" placeholder="Tutar (TL)" min="0" value="${Number(t.butce || 0) || ""}" style="width:120px;">
+          <button type="button" class="btn btn-success btn-sm" onclick="talepSatisaDonustur('${t.id}')">Anlaşma &amp; Gelir Ekle</button>
+        </div>
+        <button type="button" class="btn btn-outline-danger btn-sm" onclick="talepSil('${t.id}')">Sil</button>
+      </div>
+    </div>
+  `).join("");
+}
+
+window.talepCevapla = async function(id) {
+  const input = document.getElementById("cevapInp_" + id);
+  const talep = (veriDurumu.talepler || []).find(t => String(t.id) === String(id));
+  if (!talep || !input) return;
+
+  talep.cevap = input.value.trim();
+  talep.durum = talep.cevap ? "Teklif Yollandı" : "Görüşülüyor";
+  talep.cevapTarihi = tarihSaat();
+  await veriyiKaydet();
+  talepleriCiz();
+};
+
+window.talepSatisaDonustur = async function(id) {
+  const kampSec = document.getElementById("gelirKamp_" + id);
+  const tutarInp = document.getElementById("gelirTutar_" + id);
+  const talep = (veriDurumu.talepler || []).find(t => String(t.id) === String(id));
+  if (!talep) return;
+
+  const tutar = Number(tutarInp ? tutarInp.value : 0) || 0;
+  const kampId = kampSec ? kampSec.value : "";
+  const kamp = veriDurumu.kampanyalar.find(k => String(k.id) === String(kampId)) || veriDurumu.kampanyalar[0];
+
+  if (kamp && tutar > 0) {
+    kamp.gelir = Number(kamp.gelir || 0) + tutar;
+  }
+
+  if (!talep.satisaIslendi) {
+    talep.satisaIslendi = true;
+    veriDurumu.ekstraDonusum = Number(veriDurumu.ekstraDonusum || 0) + 1;
+    veriDurumu.loglar.unshift({
+      tarih: tarihSaat(),
+      kaynak: `Talep (${talep.kod})`,
+      kampanya: kamp ? kamp.ad : talep.hizmet,
+      cihaz: talep.cihaz || "Web",
+      tur: tutar > 0 ? `Anlaşma (+${formatSayi(tutar)} TL)` : "Anlaşma"
+    });
+  }
+
+  talep.durum = "Anlaşma / Satış";
+  await veriyiKaydet();
+  arayuzuCiz();
+};
+
+window.talepSil = async function(id) {
+  veriDurumu.talepler = (veriDurumu.talepler || []).filter(t => String(t.id) !== String(id));
+  await veriyiKaydet();
+  talepleriCiz();
+};
+
 function arayuzuCiz() {
   if (!document.getElementById("panelView")) return;
+
+  const bulutInp = document.getElementById("inpBulutUrl");
+  const bulutRozet = document.getElementById("bulutDurumRozet");
+  if (bulutInp) bulutInp.value = bulutUrlAl();
+  if (bulutRozet) {
+    if (gecerliBulutTabani()) {
+      bulutRozet.className = "badge bg-success d-flex align-items-center px-2";
+      bulutRozet.textContent = "Bulut Aktif";
+    } else {
+      bulutRozet.className = "badge bg-secondary d-flex align-items-center px-2";
+      bulutRozet.textContent = "Yerel Mod";
+    }
+  }
 
   const filtre = document.getElementById("filtreKanal").value;
   const gosterilecek = filtre === "TUMU"
@@ -320,20 +423,20 @@ function arayuzuCiz() {
     tablo.appendChild(tr);
   });
 
-  document.getElementById("logTablo").innerHTML = (veriDurumu.loglar || []).slice(0, 12).map(l => {
+  document.getElementById("logTablo").innerHTML = (veriDurumu.loglar || []).slice(0, 15).map(l => {
     const temizKaynak = (l.kaynak || "").replace("Google AdWords", "Google Ads");
-    const temizTur = l.tur === "Gerçek Link Tıklaması" ? "Kampanya Tıklaması" : l.tur;
     return `
       <tr>
         <td>${l.tarih}</td>
         <td><code>${temizKaynak}</code></td>
         <td>${l.kampanya}</td>
         <td>${l.cihaz}</td>
-        <td><span class="badge bg-success-subtle text-success border border-success-subtle">${temizTur}</span></td>
+        <td><span class="badge bg-success-subtle text-success border border-success-subtle">${l.tur}</span></td>
       </tr>
     `;
   }).join("");
 
+  talepleriCiz();
   aracListesiniDoldur();
   hiyerarsiCiz(topGosterim, topTiklanma, topDonusum);
   grafikleriGuncelle();
@@ -463,6 +566,18 @@ function roiSimulasyonu() {
 }
 
 if (document.getElementById("panelView")) {
+  const btnBulutKaydet = document.getElementById("btnBulutKaydet");
+  if (btnBulutKaydet) {
+    btnBulutKaydet.addEventListener("click", async function() {
+      const inp = document.getElementById("inpBulutUrl");
+      const temiz = (inp ? inp.value : "").trim().replace(/\/$/, "");
+      localStorage.setItem(BULUT_ANAHTAR, temiz);
+      await buluttanCek();
+      await veriyiKaydet();
+      arayuzuCiz();
+    });
+  }
+
   document.getElementById("yeniKampanyaForm").addEventListener("submit", async function(e) {
     e.preventDefault();
     const yeni = {
@@ -519,38 +634,100 @@ if (document.getElementById("panelView")) {
   });
 }
 
-if (document.getElementById("vitrinView")) {
-  ["simButce", "simCpc", "simCr", "simSepet"].forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.addEventListener("input", roiSimulasyonu);
+document.querySelectorAll(".senaryo-btn").forEach(btn => {
+  btn.addEventListener("click", function() {
+    document.getElementById("simButce").value = this.dataset.butce;
+    document.getElementById("simCpc").value = this.dataset.cpc;
+    document.getElementById("simCr").value = this.dataset.cr;
+    document.getElementById("simSepet").value = this.dataset.sepet;
+    roiSimulasyonu();
   });
+});
 
-  const form = document.getElementById("donusumForm");
-  if (form) {
-    form.addEventListener("submit", async function(e) {
-      e.preventDefault();
-      const ad = document.getElementById("frmAd").value.trim();
-      const sirket = document.getElementById("frmSirket").value.trim();
-      const hizmet = document.getElementById("frmHizmet").value;
+const btnTalepSorgula = document.getElementById("btnTalepSorgula");
+if (btnTalepSorgula) {
+  btnTalepSorgula.addEventListener("click", async function() {
+    await buluttanCek();
+    const kod = (document.getElementById("sorguKodInput").value || "").trim().toUpperCase();
+    const sonucEl = document.getElementById("talepSorguSonuc");
+    if (!kod) {
+      sonucEl.innerHTML = `<span class="text-danger">Lütfen geçerli bir talep kodu girin.</span>`;
+      return;
+    }
+    const bulunan = (veriDurumu.talepler || []).find(t => String(t.kod || "").toUpperCase() === kod);
+    if (!bulunan) {
+      sonucEl.innerHTML = `<span class="text-danger"><strong>${kod}</strong> koduna ait talep bulunamadı.</span>`;
+      return;
+    }
+    sonucEl.innerHTML = `
+      <div class="border rounded-3 p-3 bg-light">
+        <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+          <strong>${bulunan.kod} — ${bulunan.ad} (${bulunan.sirket})</strong>
+          <span class="badge ${talepRozetRengi(bulunan.durum)}">${bulunan.durum || "Yeni Talep"}</span>
+        </div>
+        <div class="text-muted mb-2">Hizmet: ${bulunan.hizmet} • Tarih: ${bulunan.tarih}</div>
+        <div class="p-2 bg-white border rounded">
+          <strong>Uzman Cevabı / Teklif:</strong>
+          <div class="mt-1">${bulunan.cevap ? bulunan.cevap : "Talebiniz inceleniyor, en kısa sürede yanıtlanacaktır."}</div>
+        </div>
+      </div>
+    `;
+  });
+}
 
-      veriDurumu.ekstraDonusum = Number(veriDurumu.ekstraDonusum || 0) + 1;
-      veriDurumu.loglar.unshift({
-        tarih: tarihSaat(),
-        kaynak: "Başvuru Formu (" + sirket + ")",
-        kampanya: hizmet,
-        cihaz: cihazAdi(),
-        tur: "Dönüşüm (" + ad + ")"
-      });
-      await veriyiKaydet();
+const form = document.getElementById("donusumForm");
+if (form) {
+  form.addEventListener("submit", async function(e) {
+    e.preventDefault();
+    const ad = document.getElementById("frmAd").value.trim();
+    const sirket = document.getElementById("frmSirket").value.trim();
+    const iletisim = (document.getElementById("frmIletisim")?.value || "").trim();
+    const hizmet = document.getElementById("frmHizmet").value;
+    const butce = Number(document.getElementById("frmButce")?.value || 0) || 0;
+    const not = (document.getElementById("frmNot")?.value || "").trim();
+    const kod = "TLP-" + Math.floor(1000 + Math.random() * 9000);
+    const tarih = tarihSaat();
+    const cihaz = cihazAdi();
 
-      const sonuc = document.getElementById("frmSonuc");
-      if (sonuc) {
-        sonuc.textContent = "Talebiniz alındı. Uzman ekibimiz en kısa sürede sizinle iletişime geçecektir.";
-        sonuc.classList.remove("d-none");
-      }
-      this.reset();
+    if (!Array.isArray(veriDurumu.talepler)) veriDurumu.talepler = [];
+    if (!Array.isArray(veriDurumu.loglar)) veriDurumu.loglar = [];
+
+    veriDurumu.talepler.unshift({
+      id: "tlp_" + Date.now(),
+      kod,
+      ad,
+      sirket,
+      iletisim,
+      hizmet,
+      butce,
+      not,
+      cevap: "",
+      durum: "Yeni Talep",
+      tarih,
+      cihaz,
+      satisaIslendi: false
     });
-  }
+
+    veriDurumu.ekstraDonusum = Number(veriDurumu.ekstraDonusum || 0) + 1;
+    veriDurumu.loglar.unshift({
+      tarih,
+      kaynak: `${kod} (${sirket})`,
+      kampanya: hizmet,
+      cihaz,
+      tur: "Analiz Talebi"
+    });
+
+    await veriyiKaydet();
+
+    const sonuc = document.getElementById("frmSonuc");
+    if (sonuc) {
+      sonuc.innerHTML = `Talebiniz alındı! Talep Kodunuz: <strong>${kod}</strong>. Durumu ve yanıtı sayfadaki <em>Talep Sorgula</em> bölümünden takip edebilirsiniz.`;
+      sonuc.classList.remove("d-none");
+    }
+    const sorguInp = document.getElementById("sorguKodInput");
+    if (sorguInp) sorguInp.value = kod;
+    this.reset();
+  });
 }
 
 (async function baslat() {
