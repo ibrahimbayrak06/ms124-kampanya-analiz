@@ -3,7 +3,7 @@ const BULUT_ANAHTAR = "ms124_bulut_url_v1";
 const YEREL_ANAHTAR = "ms124_panel_kayit_v6";
 const MUSTERI_SON_KOD_ANAHTAR = "ms124_musteri_son_talep_kodu_v1";
 const MUSTERI_KOD_LISTESI_ANAHTAR = "ms124_musteri_kodlari_v1";
-const AKTIF_SITE_URL = "https://kampanyanaliz.netlify.app/";
+const AKTIF_SITE_URL = "https://ibrahimbayrak06.github.io/ms124-kampanya-analiz/";
 
 const baslangicVerisi = {
   kampanyalar: [
