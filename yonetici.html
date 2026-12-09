@@ -5,27 +5,44 @@
   (function() {
     const rozetiSil = () => {
       document.querySelectorAll('*').forEach(el => {
-        if (el.tagName === 'HTML' || el.tagName === 'BODY' || el.tagName === 'HEAD') return;
+        if (!el || el.tagName === 'HTML' || el.tagName === 'BODY' || el.tagName === 'HEAD' || el.tagName === 'SCRIPT' || el.tagName === 'STYLE') return;
         const stil = window.getComputedStyle(el);
-        const metin = (el.innerText || '') + (el.shadowRoot ? el.shadowRoot.innerHTML : '');
+        const metin = ((el.innerText || '') + ' ' + (el.textContent || '') + ' ' + (el.getAttribute('aria-label') || '') + ' ' + (el.getAttribute('title') || '') + ' ' + (el.shadowRoot ? el.shadowRoot.innerHTML : '')).toLowerCase();
+        const kimlik = ((el.id || '') + ' ' + (typeof el.className === 'string' ? el.className : '')).toLowerCase();
 
-        if (
-          metin.includes('Powered by Netlify') ||
-          metin.includes('Build your own site with Netlify') ||
-          (el.id && el.id.toLowerCase().includes('netlify')) ||
-          (stil.position === 'fixed' && parseInt(stil.bottom) <= 30 && parseInt(stil.right) <= 30 && el.offsetWidth < 300)
-        ) {
-          el.remove();
+        const netlifyRozetiMi =
+          metin.includes('powered by netlify') ||
+          metin.includes('build your own site with netlify') ||
+          kimlik.includes('netlify-badge') ||
+          kimlik.includes('netlify') ||
+          (el.tagName === 'A' && (el.href || '').toLowerCase().includes('netlify.com')) ||
+          (stil.position === 'fixed' && parseInt(stil.bottom, 10) <= 40 && parseInt(stil.right, 10) <= 40 && el.offsetWidth < 360 && el.offsetHeight < 140);
+
+        if (netlifyRozetiMi) {
+          el.style.setProperty('display', 'none', 'important');
+          el.style.setProperty('visibility', 'hidden', 'important');
+          el.style.setProperty('opacity', '0', 'important');
+          el.style.setProperty('pointer-events', 'none', 'important');
+          try { el.remove(); } catch (e) {}
         }
       });
     };
 
     const gozlemci = new MutationObserver(rozetiSil);
-    document.addEventListener('DOMContentLoaded', () => {
+    const baslatTemizlik = () => {
       rozetiSil();
-      gozlemci.observe(document.body, { childList: true, subtree: true });
-    });
-    setInterval(rozetiSil, 250);
+      if (document.body) {
+        gozlemci.observe(document.body, { childList: true, subtree: true, attributes: true });
+      }
+    };
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', baslatTemizlik);
+    } else {
+      baslatTemizlik();
+    }
+    window.addEventListener('load', rozetiSil);
+    setInterval(rozetiSil, 200);
   })();
 </script>
   <meta charset="UTF-8">
@@ -59,7 +76,7 @@
 </head>
 <body>
 
-  <div id="yonetici-giris-overlay" style="position:fixed;inset:0;z-index:999999;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,sans-serif;">
+  <div id="yonetici-giris-overlay" style="position:fixed;inset:0;z-index:2147483647;background:#0f172a;display:flex;align-items:center;justify-content:center;padding:20px;font-family:system-ui,-apple-system,sans-serif;">
     <div style="width:100%;max-width:380px;background:#ffffff;border-radius:14px;padding:28px;box-shadow:0 20px 50px rgba(0,0,0,.35);">
       <h2 style="margin:0 0 6px;font-size:20px;color:#0f172a;">Yönetici Paneli Girişi</h2>
       <p style="margin:0 0 20px;font-size:13px;color:#475569;">Devam etmek için yönetici şifresini girin.</p>
@@ -95,7 +112,7 @@
         <a href="index.html" class="btn btn-outline-light btn-sm">
           <i class="bi bi-box-arrow-up-right me-1"></i>Müşteri Sayfasını Aç
         </a>
-        <button type="button" id="btnCikisYap" class="btn btn-outline-warning btn-sm">
+        <button type="button" id="btnCikisYap" onclick="window.yoneticiCikisYap && window.yoneticiCikisYap();" class="btn btn-outline-warning btn-sm">
           <i class="bi bi-lock me-1"></i>Çıkış Yap
         </button>
       </div>
@@ -107,7 +124,7 @@
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
       <div>
         <h2 class="fw-bold mb-1">Kampanya Performans ve ROI Raporları</h2>
-        <p class="text-muted small mb-0">Aktif reklam kanallarının tıklama, maliyet, müşteri talepleri ve yatırım getirisi</p>
+        <p class="text-muted small mb-0">Tüm cihazlardan gelen talepler, reklam kanalları ve yatırım getirisi</p>
       </div>
       <div class="d-flex flex-wrap gap-2">
         <button class="btn btn-outline-primary btn-sm" id="btnYenile">
@@ -123,9 +140,9 @@
       <div class="row g-2 align-items-end">
         <div class="col-md-7">
           <label class="form-label small fw-semibold mb-1">
-            Cihazlar Arası Bulut Veritabanı (Firebase Realtime DB URL — Örn: https://proje-default-rtdb.firebaseio.com)
+            Ortak Bulut Veritabanı URL (Firebase Realtime DB — Tüm cihazlar buradan beslenir)
           </label>
-          <input type="url" id="inpBulutUrl" class="form-control form-control-sm" placeholder="https://...">
+          <input type="url" id="inpBulutUrl" class="form-control form-control-sm" placeholder="https://senin-proje-default-rtdb.firebaseio.com">
         </div>
         <div class="col-md-5 d-flex gap-2">
           <button type="button" id="btnBulutKaydet" class="btn btn-primary btn-sm flex-fill">
@@ -171,7 +188,7 @@
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <div>
           <h5 class="fw-bold mb-0">Gelen Analiz Talepleri, Cevaplama ve İş Takibi</h5>
-          <div class="small text-muted">Müşteriden gelen taleplere cevap yazabilir veya anlaşmaya dönen işten gelir ekleyebilirsiniz.</div>
+          <div class="small text-muted">Herhangi bir cihazdan gönderilen talepler burada görünür; cevap yazabilir ve gelire işleyebilirsiniz.</div>
         </div>
         <span class="badge bg-primary-subtle text-primary border border-primary-subtle" id="talepSayacRozet">0 Talep</span>
       </div>
@@ -366,27 +383,26 @@
       const YONETICI_SIFRE = "bayrak.2008";
       const OTURUM_ANAHTARI = "kampanya_yonetici_yetki_v1";
 
-      const overlay = document.getElementById("yonetici-giris-overlay");
-      const form = document.getElementById("yonetici-giris-formu");
-      const input = document.getElementById("yonetici-sifre-input");
-      const hata = document.getElementById("yonetici-giris-hata");
-      const cikisBtn = document.getElementById("btnCikisYap");
+      function overlayAl() {
+        return document.getElementById("yonetici-giris-overlay");
+      }
 
-      const paneliAc = () => {
+      function paneliAc() {
+        const overlay = overlayAl();
         if (overlay) {
-          overlay.style.setProperty("display", "none", "important");
-          overlay.style.setProperty("visibility", "hidden", "important");
+          overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#0f172a;display:none !important;visibility:hidden !important;align-items:center;justify-content:center;padding:20px;";
         }
         document.documentElement.style.overflow = "";
         document.body.style.overflow = "";
-      };
+      }
 
-      const paneliKilitle = () => {
-        sessionStorage.removeItem(OTURUM_ANAHTARI);
+      function paneliKilitle() {
+        try { sessionStorage.removeItem(OTURUM_ANAHTARI); } catch (e) {}
+        const overlay = overlayAl();
+        const hata = document.getElementById("yonetici-giris-hata");
+        const input = document.getElementById("yonetici-sifre-input");
         if (overlay) {
-          overlay.style.setProperty("display", "flex", "important");
-          overlay.style.setProperty("visibility", "visible", "important");
-          overlay.style.setProperty("z-index", "999999", "important");
+          overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#0f172a;display:flex !important;visibility:visible !important;opacity:1 !important;align-items:center;justify-content:center;padding:20px;";
         }
         document.documentElement.style.overflow = "hidden";
         document.body.style.overflow = "hidden";
@@ -395,29 +411,34 @@
           input.value = "";
           setTimeout(() => input.focus(), 50);
         }
-      };
+      }
 
       window.yoneticiCikisYap = paneliKilitle;
 
-      if (cikisBtn) {
-        cikisBtn.addEventListener("click", function(e) {
+      document.addEventListener("click", function(e) {
+        const btn = e.target.closest("#btnCikisYap");
+        if (btn) {
           e.preventDefault();
           e.stopPropagation();
           paneliKilitle();
-        });
-      }
+        }
+      }, true);
 
-      if (sessionStorage.getItem(OTURUM_ANAHTARI) === "1") {
+      let yetkili = false;
+      try { yetkili = sessionStorage.getItem(OTURUM_ANAHTARI) === "1"; } catch (e) {}
+      if (yetkili) {
         paneliAc();
       } else {
         paneliKilitle();
       }
 
-      if (form) {
-        form.addEventListener("submit", function(e) {
+      document.addEventListener("submit", function(e) {
+        if (e.target && e.target.id === "yonetici-giris-formu") {
           e.preventDefault();
+          const input = document.getElementById("yonetici-sifre-input");
+          const hata = document.getElementById("yonetici-giris-hata");
           if (input && input.value === YONETICI_SIFRE) {
-            sessionStorage.setItem(OTURUM_ANAHTARI, "1");
+            try { sessionStorage.setItem(OTURUM_ANAHTARI, "1"); } catch (err) {}
             if (hata) hata.style.display = "none";
             paneliAc();
           } else {
@@ -427,13 +448,13 @@
               input.focus();
             }
           }
-        });
-      }
+        }
+      });
     })();
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="uygulama.js?v=5"></script>
+  <script src="uygulama.js?v=7"></script>
 </body>
 </html>
