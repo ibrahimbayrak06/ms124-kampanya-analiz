@@ -1,6 +1,6 @@
-const VARSAYILAN_BULUT_URL = "";
+const VARSAYILAN_BULUT_URL = "https://ms124-kampanya-default-rtdb.europe-west1.firebasedatabase.app/";
 const BULUT_ANAHTAR = "ms124_bulut_url_v1";
-const YEREL_ANAHTAR = "ms124_panel_kayit_v4";
+const YEREL_ANAHTAR = "ms124_panel_kayit_v5";
 const AKTIF_SITE_URL = "https://kampanyanaliz.netlify.app/";
 
 const baslangicVerisi = {
@@ -78,7 +78,7 @@ const baslangicVerisi = {
 };
 
 try {
-  ["ms124_panel_kayit_v1", "ms124_panel_kayit_v2", "ms124_panel_kayit_v3"].forEach(k => localStorage.removeItem(k));
+  ["ms124_panel_kayit_v1", "ms124_panel_kayit_v2", "ms124_panel_kayit_v3", "ms124_panel_kayit_v4"].forEach(k => localStorage.removeItem(k));
 } catch (e) {}
 
 let veriDurumu = yerelOku();
@@ -88,7 +88,7 @@ let pastaGrafik = null;
 function bulutUrlAl() {
   try {
     const kayitli = (localStorage.getItem(BULUT_ANAHTAR) || "").trim().replace(/\/$/, "");
-    if (kayitli) return kayitli;
+    if (kayitli && !kayitli.includes("GERCEK_FIREBASE_DATABASE_URL")) return kayitli;
   } catch (e) {}
   return VARSAYILAN_BULUT_URL.trim().replace(/\/$/, "");
 }
@@ -122,24 +122,45 @@ function yerelOku() {
   return JSON.parse(JSON.stringify(baslangicVerisi));
 }
 
+function veriyiBirlestir(gelen) {
+  const bulutKamp = Array.isArray(gelen?.kampanyalar) ? gelen.kampanyalar : [];
+  const bulutLog = Array.isArray(gelen?.loglar) ? gelen.loglar : [];
+  const bulutTalep = Array.isArray(gelen?.talepler) ? gelen.talepler : [];
+
+  const talepHaritasi = new Map();
+  [...bulutTalep, ...(veriDurumu.talepler || [])].forEach(t => {
+    if (t && t.id) talepHaritasi.set(String(t.id), t);
+  });
+
+  const logHaritasi = new Map();
+  [...bulutLog, ...(veriDurumu.loglar || [])].forEach(l => {
+    const anahtar = `${l.tarih || ""}|${l.kaynak || ""}|${l.kampanya || ""}|${l.tur || ""}`;
+    if (!logHaritasi.has(anahtar)) logHaritasi.set(anahtar, l);
+  });
+
+  return {
+    kampanyalar: bulutKamp.length > 0 ? bulutKamp : veriDurumu.kampanyalar,
+    talepler: Array.from(talepHaritasi.values()),
+    loglar: Array.from(logHaritasi.values()).slice(0, 60),
+    ekstraDonusum: Math.max(Number(gelen?.ekstraDonusum || 0), Number(veriDurumu.ekstraDonusum || 0))
+  };
+}
+
 async function buluttanCek() {
   const taban = gecerliBulutTabani();
-  if (!taban) return;
+  if (!taban) return false;
   try {
     const cevap = await fetch(taban + "/ms124_veri.json", { cache: "no-store" });
     if (cevap.ok) {
       const gelen = await cevap.json();
-      if (gelen && Array.isArray(gelen.kampanyalar)) {
-        veriDurumu = {
-          kampanyalar: gelen.kampanyalar,
-          loglar: Array.isArray(gelen.loglar) ? gelen.loglar : [],
-          talepler: Array.isArray(gelen.talepler) ? gelen.talepler : [],
-          ekstraDonusum: Number(gelen.ekstraDonusum || 0)
-        };
+      if (gelen && typeof gelen === "object") {
+        veriDurumu = veriyiBirlestir(gelen);
         localStorage.setItem(YEREL_ANAHTAR, JSON.stringify(veriDurumu));
+        return true;
       }
     }
   } catch (e) {}
+  return false;
 }
 
 async function veriyiKaydet() {
@@ -249,7 +270,7 @@ function talepleriCiz() {
   if (sayac) sayac.textContent = `${talepler.length} Talep`;
 
   if (talepler.length === 0) {
-    liste.innerHTML = `<div class="border rounded-3 p-3 bg-light text-muted small">Henüz analiz talebi gelmedi. Müşteri sayfasından form gönderildiğinde burada listelenir.</div>`;
+    liste.innerHTML = `<div class="border rounded-3 p-3 bg-light text-muted small">Henüz analiz talebi gelmedi. Herhangi bir cihazdan form gönderildiğinde burada listelenir.</div>`;
     return;
   }
 
@@ -300,12 +321,16 @@ function talepleriCiz() {
 
 window.talepCevapla = async function(id) {
   const input = document.getElementById("cevapInp_" + id);
-  const talep = (veriDurumu.talepler || []).find(t => String(t.id) === String(id));
-  if (!talep || !input) return;
+  if (!input) return;
+  const yeniCevap = input.value.trim();
 
-  talep.cevap = input.value.trim();
-  talep.durum = talep.cevap ? "Teklif Yollandı" : "Görüşülüyor";
-  talep.cevapTarihi = tarihSaat();
+  await buluttanCek();
+  const guncelTalep = (veriDurumu.talepler || []).find(t => String(t.id) === String(id));
+  if (!guncelTalep) return;
+
+  guncelTalep.cevap = yeniCevap;
+  guncelTalep.durum = yeniCevap ? "Teklif Yollandı" : "Görüşülüyor";
+  guncelTalep.cevapTarihi = tarihSaat();
   await veriyiKaydet();
   talepleriCiz();
 };
@@ -313,6 +338,8 @@ window.talepCevapla = async function(id) {
 window.talepSatisaDonustur = async function(id) {
   const kampSec = document.getElementById("gelirKamp_" + id);
   const tutarInp = document.getElementById("gelirTutar_" + id);
+  await buluttanCek();
+
   const talep = (veriDurumu.talepler || []).find(t => String(t.id) === String(id));
   if (!talep) return;
 
@@ -342,6 +369,7 @@ window.talepSatisaDonustur = async function(id) {
 };
 
 window.talepSil = async function(id) {
+  await buluttanCek();
   veriDurumu.talepler = (veriDurumu.talepler || []).filter(t => String(t.id) !== String(id));
   await veriyiKaydet();
   talepleriCiz();
@@ -352,7 +380,7 @@ function arayuzuCiz() {
 
   const bulutInp = document.getElementById("inpBulutUrl");
   const bulutRozet = document.getElementById("bulutDurumRozet");
-  if (bulutInp) bulutInp.value = bulutUrlAl();
+  if (bulutInp && document.activeElement !== bulutInp) bulutInp.value = bulutUrlAl();
   if (bulutRozet) {
     if (gecerliBulutTabani()) {
       bulutRozet.className = "badge bg-success d-flex align-items-center px-2";
@@ -517,6 +545,7 @@ window.aracaSec = function(id) {
 };
 
 window.kampanyaSil = async function(id) {
+  await buluttanCek();
   veriDurumu.kampanyalar = veriDurumu.kampanyalar.filter(k => k.id !== id);
   await veriyiKaydet();
   arayuzuCiz();
@@ -580,6 +609,7 @@ if (document.getElementById("panelView")) {
 
   document.getElementById("yeniKampanyaForm").addEventListener("submit", async function(e) {
     e.preventDefault();
+    await buluttanCek();
     const yeni = {
       id: Date.now(),
       ad: document.getElementById("inpAd").value.trim(),
@@ -632,6 +662,12 @@ if (document.getElementById("panelView")) {
     });
     csvIndirGuvenli([baslik, ...satirlar], "kampanya_performans_raporu.csv");
   });
+
+  setInterval(async () => {
+    if (!gecerliBulutTabani()) return;
+    const guncellendi = await buluttanCek();
+    if (guncellendi) arayuzuCiz();
+  }, 4000);
 }
 
 document.querySelectorAll(".senaryo-btn").forEach(btn => {
@@ -679,6 +715,8 @@ const form = document.getElementById("donusumForm");
 if (form) {
   form.addEventListener("submit", async function(e) {
     e.preventDefault();
+    await buluttanCek();
+
     const ad = document.getElementById("frmAd").value.trim();
     const sirket = document.getElementById("frmSirket").value.trim();
     const iletisim = (document.getElementById("frmIletisim")?.value || "").trim();
