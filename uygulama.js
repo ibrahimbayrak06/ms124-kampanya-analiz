@@ -22,16 +22,10 @@ const baslangicVerisi = {
 };
 
 let veriDurumu = yerelOku();
-let sonKpiImza = "";
-let sonTabloImza = "";
-let sonLogImza = "";
-let sonTalepImza = "";
-let sonGrafikImza = "";
 let sonMusteriCevapImza = "";
 let barGrafik = null;
 let pastaGrafik = null;
 let kayitKilitli = false;
-const taslakCevaplar = new Map();
 
 function diziYap(veri) {
   if (!veri) return [];
@@ -72,12 +66,6 @@ function yerelOku() {
     }
   } catch (e) {}
   return JSON.parse(JSON.stringify(baslangicVerisi));
-}
-
-function talepImzasiUret(talepler) {
-  return talepler
-    .map(t => `${t.id}|${t.kod}|${t.durum || ""}|${t.cevap || ""}|${t.cevapTarihi || ""}|${t.satisaIslendi ? 1 : 0}`)
-    .join(";;");
 }
 
 function veriyiBirlestir(gelen) {
@@ -240,11 +228,9 @@ async function buluttanCek() {
     const gelen = await cevap.json();
     if (!gelen || typeof gelen !== "object") return false;
 
-    const oncekiImza = JSON.stringify(veriDurumu);
     veriDurumu = veriyiBirlestir(gelen);
-    const yeniImza = JSON.stringify(veriDurumu);
-    localStorage.setItem(YEREL_ANAHTAR, yeniImza);
-    return oncekiImza !== yeniImza;
+    localStorage.setItem(YEREL_ANAHTAR, JSON.stringify(veriDurumu));
+    return true;
   } catch (e) {
     return false;
   }
@@ -280,14 +266,18 @@ async function veriyiKaydet() {
     localStorage.setItem(YEREL_ANAHTAR, JSON.stringify(veriDurumu));
     const taban = bulutUrlAl();
     if (taban) {
-      await fetch(`${taban}/ms124_veri.json`, {
+      const resp = await fetch(`${taban}/ms124_veri.json`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(bulutPayloadHazirla())
       });
+      return resp.ok;
     }
+    return false;
+  } catch (e) {
+    return false;
   } finally {
-    setTimeout(() => { kayitKilitli = false; }, 1200);
+    setTimeout(() => { kayitKilitli = false; }, 1000);
   }
 }
 
@@ -313,19 +303,19 @@ function talepRozetRengi(durum) {
   return "bg-info text-dark";
 }
 
-function talepBolumuMesgulMu() {
+function yoneticiSuAnYaziyorMu() {
   if (kayitKilitli) return true;
-  const liste = document.getElementById("talepListesi");
   const aktif = document.activeElement;
-  if (liste && aktif && liste.contains(aktif)) {
-    return true;
-  }
   if (aktif && (aktif.tagName === "INPUT" || aktif.tagName === "TEXTAREA" || aktif.tagName === "SELECT")) {
     return true;
   }
-  for (const [id, taslak] of taslakCevaplar.entries()) {
-    const kayitli = (veriDurumu.talepler || []).find(t => String(t.id) === String(id));
-    if (kayitli && String(taslak).trim() !== String(kayitli.cevap || "").trim()) {
+  const liste = document.getElementById("talepListesi");
+  if (!liste) return false;
+  const kutular = liste.querySelectorAll("input[id^='cevapInp_']");
+  for (const inp of kutular) {
+    const idStr = inp.id.replace("cevapInp_", "");
+    const kayitli = diziYap(veriDurumu.talepler).find(t => String(t.id) === idStr);
+    if (kayitli && inp.value.trim() !== String(kayitli.cevap || "").trim()) {
       return true;
     }
   }
@@ -395,11 +385,51 @@ async function gelenTrafigiIsle() {
   }
 }
 
-window.cevapTaslakGuncelle = function(id, deger) {
-  taslakCevaplar.set(String(id), deger);
-};
+function tekTalepKartiHtml(t, kampanyaOpsiyonlari) {
+  const idStr = String(t.id);
+  return `
+    <div id="talepKart_${idStr}" class="border rounded-3 p-3 bg-light">
+      <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+        <div>
+          <span class="badge bg-dark me-1">${t.kod}</span>
+          <span id="talepDurumRozet_${idStr}" class="badge ${talepRozetRengi(t.durum)}">${t.durum || "Yeni Talep"}</span>
+          <strong class="ms-2">${t.ad}</strong>
+          <span class="text-muted small">• ${t.sirket} (${t.iletisim || "İletişim yok"})</span>
+        </div>
+        <div class="small text-muted">${t.tarih} • ${t.cihaz || ""}</div>
+      </div>
 
-function talepleriCiz(zorla = false) {
+      <div class="row g-2 small mb-2">
+        <div class="col-md-4"><strong>Hizmet:</strong> ${t.hizmet}</div>
+        <div class="col-md-3"><strong>Tahmini Bütçe:</strong> ${formatSayi(t.butce || 0)} TL</div>
+        <div class="col-md-5"><strong>Not:</strong> ${t.not || "-"}</div>
+      </div>
+
+      <div class="mb-2">
+        <label class="form-label small fw-semibold mb-1">Uzman Cevabı / Teklif Metni</label>
+        <div class="input-group input-group-sm">
+          <input type="text" id="cevapInp_${idStr}" class="form-control bg-white" value="${String(t.cevap || "").replace(/"/g, "&quot;")}" placeholder="Müşteriye göndereceğiniz cevabı veya teklifi yazın...">
+          <button type="button" id="cevapBtn_${idStr}" class="btn btn-primary" onclick="talepCevapla('${idStr}')">Cevabı Kaydet ve Gönder</button>
+        </div>
+        <div id="cevapBilgi_${idStr}" class="form-text text-success">${t.cevapTarihi ? `Müşteriye iletildi (${t.cevapTarihi})` : ""}</div>
+      </div>
+
+      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <span class="small fw-semibold text-success">Alışveriş / Gelire İşle:</span>
+          <select id="gelirKamp_${idStr}" class="form-select form-select-sm" style="width:auto;">
+            ${kampanyaOpsiyonlari}
+          </select>
+          <input type="number" id="gelirTutar_${idStr}" class="form-control form-control-sm" placeholder="Tutar (TL)" min="0" value="${Number(t.butce || 0) || ""}" style="width:120px;">
+          <button type="button" class="btn btn-success btn-sm" onclick="talepSatisaDonustur('${idStr}')">Anlaşma &amp; Gelir Ekle</button>
+        </div>
+        <button type="button" class="btn btn-outline-danger btn-sm" onclick="talepSil('${idStr}')">Sil</button>
+      </div>
+    </div>
+  `;
+}
+
+function talepleriTamCiz() {
   const liste = document.getElementById("talepListesi");
   const sayac = document.getElementById("talepSayacRozet");
   if (!liste) return;
@@ -407,17 +437,8 @@ function talepleriCiz(zorla = false) {
   const talepler = diziYap(veriDurumu.talepler);
   if (sayac) sayac.textContent = `${talepler.length} Talep`;
 
-  const kampImza = veriDurumu.kampanyalar.map(k => `${k.id}:${k.ad}`).join("|");
-  const talepImza = `${talepImzasiUret(talepler)}##${kampImza}`;
-
-  if (!zorla) {
-    if (talepBolumuMesgulMu()) return;
-    if (talepImza === sonTalepImza) return;
-  }
-  sonTalepImza = talepImza;
-
   if (talepler.length === 0) {
-    liste.innerHTML = `<div class="border rounded-3 p-3 bg-light text-muted small">Henüz analiz talebi gelmedi. Herhangi bir cihazdan form gönderildiğinde burada listelenir.</div>`;
+    liste.innerHTML = `<div id="bosTalepUyari" class="border rounded-3 p-3 bg-light text-muted small">Henüz analiz talebi gelmedi. Herhangi bir cihazdan form gönderildiğinde burada listelenir.</div>`;
     return;
   }
 
@@ -425,56 +446,43 @@ function talepleriCiz(zorla = false) {
     .map(k => `<option value="${k.id}">${k.ad}</option>`)
     .join("");
 
-  liste.innerHTML = talepler.map(t => {
-    const idStr = String(t.id);
-    const gosterilecekCevap = taslakCevaplar.has(idStr) ? taslakCevaplar.get(idStr) : (t.cevap || "");
-    return `
-      <div class="border rounded-3 p-3 bg-light">
-        <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
-          <div>
-            <span class="badge bg-dark me-1">${t.kod}</span>
-            <span class="badge ${talepRozetRengi(t.durum)}">${t.durum || "Yeni Talep"}</span>
-            <strong class="ms-2">${t.ad}</strong>
-            <span class="text-muted small">• ${t.sirket} (${t.iletisim || "İletişim yok"})</span>
-          </div>
-          <div class="small text-muted">${t.tarih} • ${t.cihaz || ""}</div>
-        </div>
+  liste.innerHTML = talepler.map(t => tekTalepKartiHtml(t, kampanyaOpsiyonlari)).join("");
+}
 
-        <div class="row g-2 small mb-2">
-          <div class="col-md-4"><strong>Hizmet:</strong> ${t.hizmet}</div>
-          <div class="col-md-3"><strong>Tahmini Bütçe:</strong> ${formatSayi(t.butce || 0)} TL</div>
-          <div class="col-md-5"><strong>Not:</strong> ${t.not || "-"}</div>
-        </div>
+function sadeceYeniTalepleriEkle() {
+  const liste = document.getElementById("talepListesi");
+  const sayac = document.getElementById("talepSayacRozet");
+  if (!liste) return;
 
-        <div class="mb-2">
-          <label class="form-label small fw-semibold mb-1">Uzman Cevabı / Teklif Metni</label>
-          <div class="input-group input-group-sm">
-            <input type="text" id="cevapInp_${idStr}" oninput="cevapTaslakGuncelle('${idStr}', this.value)" class="form-control bg-white" value="${String(gosterilecekCevap).replace(/"/g, "&quot;")}" placeholder="Müşteriye göndereceğiniz cevabı veya teklifi yazın...">
-            <button type="button" id="cevapBtn_${idStr}" class="btn btn-primary" onclick="talepCevapla('${idStr}')">Cevabı Kaydet ve Gönder</button>
-          </div>
-          ${t.cevapTarihi ? `<div class="form-text text-success">Müşteriye iletildi (${t.cevapTarihi})</div>` : ""}
-        </div>
+  const talepler = diziYap(veriDurumu.talepler);
+  const yeniGelenler = talepler.filter(t => !document.getElementById("talepKart_" + String(t.id)));
 
-        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
-          <div class="d-flex flex-wrap align-items-center gap-2">
-            <span class="small fw-semibold text-success">Alışveriş / Gelire İşle:</span>
-            <select id="gelirKamp_${idStr}" class="form-select form-select-sm" style="width:auto;">
-              ${kampanyaOpsiyonlari}
-            </select>
-            <input type="number" id="gelirTutar_${idStr}" class="form-control form-control-sm" placeholder="Tutar (TL)" min="0" value="${Number(t.butce || 0) || ""}" style="width:120px;">
-            <button type="button" class="btn btn-success btn-sm" onclick="talepSatisaDonustur('${idStr}')">Anlaşma &amp; Gelir Ekle</button>
-          </div>
-          <button type="button" class="btn btn-outline-danger btn-sm" onclick="talepSil('${idStr}')">Sil</button>
-        </div>
-      </div>
-    `;
-  }).join("");
+  if (sayac) {
+    sayac.textContent = yeniGelenler.length > 0 && yoneticiSuAnYaziyorMu()
+      ? `${talepler.length} Talep (+${yeniGelenler.length} Yeni)`
+      : `${talepler.length} Talep`;
+  }
+
+  if (yeniGelenler.length === 0) return;
+  if (yoneticiSuAnYaziyorMu()) return;
+
+  const bosUyari = document.getElementById("bosTalepUyari");
+  if (bosUyari) bosUyari.remove();
+
+  const kampanyaOpsiyonlari = veriDurumu.kampanyalar
+    .map(k => `<option value="${k.id}">${k.ad}</option>`)
+    .join("");
+
+  const html = yeniGelenler.map(t => tekTalepKartiHtml(t, kampanyaOpsiyonlari)).join("");
+  liste.insertAdjacentHTML("afterbegin", html);
 }
 
 window.talepCevapla = async function(id) {
   const idStr = String(id);
   const input = document.getElementById("cevapInp_" + idStr);
   const btn = document.getElementById("cevapBtn_" + idStr);
+  const bilgi = document.getElementById("cevapBilgi_" + idStr);
+  const rozet = document.getElementById("talepDurumRozet_" + idStr);
   if (!input) return;
 
   const yeniCevap = input.value.trim();
@@ -489,28 +497,43 @@ window.talepCevapla = async function(id) {
 
   try {
     await buluttanCek();
-    const guncelTalep = (veriDurumu.talepler || []).find(t => String(t.id) === idStr);
+    let guncelTalep = diziYap(veriDurumu.talepler).find(t => String(t.id) === idStr);
     if (guncelTalep) {
       guncelTalep.cevap = yeniCevap;
       guncelTalep.durum = yeniDurum;
       guncelTalep.cevapTarihi = gonderimZamani;
-
-      const taban = bulutUrlAl();
-      if (taban) {
-        await fetch(`${taban}/ms124_veri/taleplerById/${encodeURIComponent(idStr)}.json`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(guncelTalep)
-        });
-      }
-      await veriyiKaydet();
     }
 
-    taslakCevaplar.delete(idStr);
-    if (document.activeElement === input) input.blur();
-    sonTalepImza = "";
-    talepleriCiz(true);
+    const taban = bulutUrlAl();
+    let bulutBasarili = false;
+    if (taban && guncelTalep) {
+      const r1 = await fetch(`${taban}/ms124_veri/taleplerById/${encodeURIComponent(idStr)}.json`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(guncelTalep)
+      });
+      const r2 = await veriyiKaydet();
+      bulutBasarili = r1.ok || r2;
+    }
+
+    if (rozet) {
+      rozet.className = `badge ${talepRozetRengi(yeniDurum)}`;
+      rozet.textContent = yeniDurum;
+    }
+    if (bilgi) {
+      if (bulutBasarili) {
+        bilgi.className = "form-text text-success fw-semibold";
+        bilgi.textContent = `✓ Müşteriye iletildi (${gonderimZamani})`;
+      } else {
+        bilgi.className = "form-text text-danger fw-semibold";
+        bilgi.textContent = "Uyarı: Bulut bağlantısına yazılamadı, internet veya Firebase ayarını kontrol edin.";
+      }
+    }
   } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Cevabı Kaydet ve Gönder";
+    }
     setTimeout(() => { kayitKilitli = false; }, 1000);
   }
 };
@@ -525,7 +548,7 @@ window.talepSatisaDonustur = async function(id) {
   kayitKilitli = true;
   try {
     await buluttanCek();
-    const talep = (veriDurumu.talepler || []).find(t => String(t.id) === idStr);
+    const talep = diziYap(veriDurumu.talepler).find(t => String(t.id) === idStr);
     if (!talep) return;
 
     const kamp = veriDurumu.kampanyalar.find(k => String(k.id) === String(kampId)) || veriDurumu.kampanyalar[0];
@@ -547,8 +570,7 @@ window.talepSatisaDonustur = async function(id) {
 
     talep.durum = "Anlaşma / Satış";
     await veriyiKaydet();
-    sonTalepImza = "";
-    arayuzuCiz(true);
+    arayuzuTamCiz();
   } finally {
     setTimeout(() => { kayitKilitli = false; }, 1000);
   }
@@ -558,12 +580,18 @@ window.talepSil = async function(id) {
   const silinecekId = String(id);
   kayitKilitli = true;
   try {
-    taslakCevaplar.delete(silinecekId);
     if (!Array.isArray(veriDurumu.silinenTalepIdleri)) veriDurumu.silinenTalepIdleri = [];
     if (!veriDurumu.silinenTalepIdleri.includes(silinecekId)) {
       veriDurumu.silinenTalepIdleri.push(silinecekId);
     }
-    veriDurumu.talepler = (veriDurumu.talepler || []).filter(t => String(t.id) !== silinecekId);
+    veriDurumu.talepler = diziYap(veriDurumu.talepler).filter(t => String(t.id) !== silinecekId);
+
+    const kart = document.getElementById("talepKart_" + silinecekId);
+    if (kart) kart.remove();
+
+    const sayac = document.getElementById("talepSayacRozet");
+    if (sayac) sayac.textContent = `${veriDurumu.talepler.length} Talep`;
+    if (veriDurumu.talepler.length === 0) talepleriTamCiz();
 
     const taban = bulutUrlAl();
     if (taban) {
@@ -578,14 +606,12 @@ window.talepSil = async function(id) {
     }
 
     await veriyiKaydet();
-    sonTalepImza = "";
-    talepleriCiz(true);
   } finally {
     setTimeout(() => { kayitKilitli = false; }, 1000);
   }
 };
 
-function arayuzuCiz(zorla = false) {
+function arayuzuTamCiz() {
   if (!document.getElementById("panelView")) return;
 
   const bulutInp = document.getElementById("inpBulutUrl");
@@ -615,85 +641,70 @@ function arayuzuCiz(zorla = false) {
   const netRoi = topMaliyet > 0 ? (((topGelir - topMaliyet) / topMaliyet) * 100).toFixed(1) : "0.0";
   const topDonusum = Math.round(topTiklanma * 0.05) + Number(veriDurumu.ekstraDonusum || 0);
 
-  const kpiImza = `${topGosterim}|${topTiklanma}|${topMaliyet}|${topGelir}|${topDonusum}`;
-  if (zorla || kpiImza !== sonKpiImza) {
-    sonKpiImza = kpiImza;
-    document.getElementById("kartGosterim").textContent = formatSayi(topGosterim);
-    document.getElementById("kartTiklanma").textContent = formatSayi(topTiklanma);
-    document.getElementById("kartCtr").textContent = "%" + ortCtr;
-    document.getElementById("kartMaliyet").textContent = formatSayi(topMaliyet) + " TL";
-    document.getElementById("kartGelir").textContent = formatSayi(topGelir) + " TL";
-    document.getElementById("kartRoi").textContent = "%" + netRoi;
-    document.getElementById("kartDonusum").textContent = formatSayi(topDonusum);
-    hiyerarsiCiz(topGosterim, topTiklanma, topDonusum);
-  }
+  document.getElementById("kartGosterim").textContent = formatSayi(topGosterim);
+  document.getElementById("kartTiklanma").textContent = formatSayi(topTiklanma);
+  document.getElementById("kartCtr").textContent = "%" + ortCtr;
+  document.getElementById("kartMaliyet").textContent = formatSayi(topMaliyet) + " TL";
+  document.getElementById("kartGelir").textContent = formatSayi(topGelir) + " TL";
+  document.getElementById("kartRoi").textContent = "%" + netRoi;
+  document.getElementById("kartDonusum").textContent = formatSayi(topDonusum);
 
   const filtre = document.getElementById("filtreKanal").value;
   const gosterilecek = filtre === "TUMU"
     ? veriDurumu.kampanyalar
     : veriDurumu.kampanyalar.filter(k => kanalEtiketi(k.kanal) === filtre);
 
-  const tabloImza = `${filtre}##` + gosterilecek.map(k =>
-    `${k.id}|${k.ad}|${k.kanal}|${k.model}|${k.gosterim}|${k.tiklanma}|${k.maliyet}|${k.gelir}`
-  ).join(";;");
+  const tablo = document.getElementById("kampanyaTablo");
+  tablo.innerHTML = "";
 
-  if (zorla || tabloImza !== sonTabloImza) {
-    sonTabloImza = tabloImza;
-    const tablo = document.getElementById("kampanyaTablo");
-    tablo.innerHTML = "";
+  gosterilecek.forEach(k => {
+    const gosterim = Number(k.gosterim || 0);
+    const tiklanma = Number(k.tiklanma || 0);
+    const maliyet = Number(k.maliyet || 0);
+    const gelir = Number(k.gelir || 0);
+    const ctr = gosterim > 0 ? ((tiklanma / gosterim) * 100).toFixed(2) : "0.00";
+    const cpc = tiklanma > 0 ? (maliyet / tiklanma).toFixed(2) : "0.00";
+    const roi = maliyet > 0 ? (((gelir - maliyet) / maliyet) * 100).toFixed(1) : "0.0";
+    const karli = Number(roi) >= 0;
 
-    gosterilecek.forEach(k => {
-      const gosterim = Number(k.gosterim || 0);
-      const tiklanma = Number(k.tiklanma || 0);
-      const maliyet = Number(k.maliyet || 0);
-      const gelir = Number(k.gelir || 0);
-      const ctr = gosterim > 0 ? ((tiklanma / gosterim) * 100).toFixed(2) : "0.00";
-      const cpc = tiklanma > 0 ? (maliyet / tiklanma).toFixed(2) : "0.00";
-      const roi = maliyet > 0 ? (((gelir - maliyet) / maliyet) * 100).toFixed(1) : "0.0";
-      const karli = Number(roi) >= 0;
-
-      const tr = document.createElement("tr");
-      tr.innerHTML = `
-        <td class="fw-semibold">${k.ad}</td>
-        <td><span class="badge bg-light text-dark border">${kanalEtiketi(k.kanal)}</span></td>
-        <td>${k.model}</td>
-        <td>${formatSayi(gosterim)}</td>
-        <td class="fw-bold text-primary">${formatSayi(tiklanma)}</td>
-        <td>%${ctr}</td>
-        <td>${cpc} TL</td>
-        <td>${formatSayi(maliyet)} TL</td>
-        <td>${formatSayi(gelir)} TL</td>
-        <td class="fw-bold ${karli ? "text-success" : "text-danger"}">%${roi}</td>
-        <td><span class="badge ${karli ? "bg-success" : "bg-danger"}">${karli ? "Kârlı" : "Zarar"}</span></td>
-        <td class="text-center">
-          <button class="btn btn-outline-primary btn-sm py-0 px-2 me-1" onclick="aracaSec(${k.id})">Link / QR</button>
-          <button class="btn btn-outline-danger btn-sm py-0 px-2" onclick="kampanyaSil(${k.id})">Sil</button>
-        </td>
-      `;
-      tablo.appendChild(tr);
-    });
-    aracListesiniDoldur();
-  }
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td class="fw-semibold">${k.ad}</td>
+      <td><span class="badge bg-light text-dark border">${kanalEtiketi(k.kanal)}</span></td>
+      <td>${k.model}</td>
+      <td>${formatSayi(gosterim)}</td>
+      <td class="fw-bold text-primary">${formatSayi(tiklanma)}</td>
+      <td>%${ctr}</td>
+      <td>${cpc} TL</td>
+      <td>${formatSayi(maliyet)} TL</td>
+      <td>${formatSayi(gelir)} TL</td>
+      <td class="fw-bold ${karli ? "text-success" : "text-danger"}">%${roi}</td>
+      <td><span class="badge ${karli ? "bg-success" : "bg-danger"}">${karli ? "Kârlı" : "Zarar"}</span></td>
+      <td class="text-center">
+        <button class="btn btn-outline-primary btn-sm py-0 px-2 me-1" onclick="aracaSec(${k.id})">Link / QR</button>
+        <button class="btn btn-outline-danger btn-sm py-0 px-2" onclick="kampanyaSil(${k.id})">Sil</button>
+      </td>
+    `;
+    tablo.appendChild(tr);
+  });
 
   const sonLoglar = (veriDurumu.loglar || []).slice(0, 15);
-  const logImza = sonLoglar.map(l => `${l.tarih}|${l.kaynak}|${l.kampanya}|${l.cihaz}|${l.tur}`).join(";;");
-  if (zorla || logImza !== sonLogImza) {
-    sonLogImza = logImza;
-    document.getElementById("logTablo").innerHTML = sonLoglar.map(l => {
-      const temizKaynak = (l.kaynak || "").replace("Google AdWords", "Google Ads");
-      return `
-        <tr>
-          <td>${l.tarih}</td>
-          <td><code>${temizKaynak}</code></td>
-          <td>${l.kampanya}</td>
-          <td>${l.cihaz}</td>
-          <td><span class="badge bg-success-subtle text-success border border-success-subtle">${l.tur}</span></td>
-        </tr>
-      `;
-    }).join("");
-  }
+  document.getElementById("logTablo").innerHTML = sonLoglar.map(l => {
+    const temizKaynak = (l.kaynak || "").replace("Google AdWords", "Google Ads");
+    return `
+      <tr>
+        <td>${l.tarih}</td>
+        <td><code>${temizKaynak}</code></td>
+        <td>${l.kampanya}</td>
+        <td>${l.cihaz}</td>
+        <td><span class="badge bg-success-subtle text-success border border-success-subtle">${l.tur}</span></td>
+      </tr>
+    `;
+  }).join("");
 
-  talepleriCiz(zorla);
+  talepleriTamCiz();
+  aracListesiniDoldur();
+  hiyerarsiCiz(topGosterim, topTiklanma, topDonusum);
   grafikleriGuncelle();
 }
 
@@ -704,10 +715,6 @@ function grafikleriGuncelle() {
   const maliyetler = veriDurumu.kampanyalar.map(k => Number(k.maliyet || 0));
   const gelirler = veriDurumu.kampanyalar.map(k => Number(k.gelir || 0));
   const tiklamalar = veriDurumu.kampanyalar.map(k => Number(k.tiklanma || 0));
-
-  const grafikImza = `${etiketler.join(",")}#${maliyetler.join(",")}#${gelirler.join(",")}#${tiklamalar.join(",")}`;
-  if (grafikImza === sonGrafikImza) return;
-  sonGrafikImza = grafikImza;
 
   const ctx1 = document.getElementById("kanalGrafik");
   if (ctx1) {
@@ -795,7 +802,7 @@ window.kampanyaSil = async function(id) {
   }
   veriDurumu.kampanyalar = veriDurumu.kampanyalar.filter(k => String(k.id) !== silinecekId);
   await veriyiKaydet();
-  arayuzuCiz(true);
+  arayuzuTamCiz();
 };
 
 function hiyerarsiCiz(gosterim, tiklanma, donusum) {
@@ -867,6 +874,7 @@ function musteriKayitliKodlar() {
 
 function musteriCevapKutusunuGoster(bulunanListesi) {
   const sonucEl = document.getElementById("talepSorguSonuc");
+  const frmSonucEl = document.getElementById("frmSonuc");
   if (!sonucEl || !Array.isArray(bulunanListesi) || bulunanListesi.length === 0) return;
 
   const cevapImza = JSON.stringify(bulunanListesi.map(b => [b.kod, b.durum, b.cevap, b.cevapTarihi]));
@@ -891,6 +899,16 @@ function musteriCevapKutusunuGoster(bulunanListesi) {
       </div>
     </div>
   `).join("");
+
+  const ilkCevapli = bulunanListesi.find(b => b.cevap && String(b.cevap).trim() !== "");
+  if (ilkCevapli && frmSonucEl) {
+    frmSonucEl.className = "alert alert-primary mt-3 mb-0 small";
+    frmSonucEl.innerHTML = `
+      <div class="fw-bold mb-1">Uzman Yanıtı Geldi (${ilkCevapli.kod})</div>
+      <div>${ilkCevapli.cevap}</div>
+    `;
+    frmSonucEl.classList.remove("d-none");
+  }
 }
 
 async function musteriTalebiOtomatikKontrol() {
@@ -927,7 +945,7 @@ if (document.getElementById("panelView")) {
       localStorage.setItem(BULUT_ANAHTAR, temiz);
       await buluttanCek();
       await veriyiKaydet();
-      arayuzuCiz(true);
+      arayuzuTamCiz();
     });
   }
 
@@ -948,10 +966,10 @@ if (document.getElementById("panelView")) {
     veriDurumu.kampanyalar.unshift(yeni);
     await veriyiKaydet();
     this.reset();
-    arayuzuCiz(true);
+    arayuzuTamCiz();
   });
 
-  document.getElementById("filtreKanal").addEventListener("change", () => arayuzuCiz(true));
+  document.getElementById("filtreKanal").addEventListener("change", () => arayuzuTamCiz());
   document.getElementById("aracKampanyaSec").addEventListener("change", aracKodlariniUret);
 
   document.getElementById("btnKopyalaLink").addEventListener("click", function() {
@@ -964,7 +982,7 @@ if (document.getElementById("panelView")) {
 
   document.getElementById("btnYenile").addEventListener("click", async function() {
     await buluttanCek();
-    arayuzuCiz(true);
+    arayuzuTamCiz();
   });
 
   document.getElementById("btnCsv").addEventListener("click", function() {
@@ -988,12 +1006,9 @@ if (document.getElementById("panelView")) {
   });
 
   setInterval(async () => {
-    if (talepBolumuMesgulMu()) return;
-    const degisti = await buluttanCek();
-    if (degisti && !talepBolumuMesgulMu()) {
-      arayuzuCiz(false);
-    }
-  }, 5000);
+    await buluttanCek();
+    sadeceYeniTalepleriEkle();
+  }, 6000);
 }
 
 ["simButce", "simCpc", "simCr", "simSepet"].forEach(id => {
@@ -1080,7 +1095,7 @@ if (form) {
     const taban = bulutUrlAl();
     if (taban) {
       await fetch(`${taban}/ms124_veri/taleplerById/${encodeURIComponent(yeniTalep.id)}.json`, {
-        method: "PATCH",
+        method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(yeniTalep)
       });
@@ -1090,7 +1105,8 @@ if (form) {
 
     const sonuc = document.getElementById("frmSonuc");
     if (sonuc) {
-      sonuc.innerHTML = `Talebiniz alındı! Talep Kodunuz: <strong>${kod}</strong>. Cevap geldiğinde aşağıdaki <em>Talep Durumu ve Uzman Cevabı</em> kutusunda otomatik görünecektir.`;
+      sonuc.className = "alert alert-success mt-3 mb-0 small";
+      sonuc.innerHTML = `Talebiniz alındı! Talep Kodunuz: <strong>${kod}</strong>. Uzman yanıtı geldiğinde hem burada hem aşağıdaki <em>Talep Durumu ve Uzman Cevabı</em> kutusunda otomatik görünecektir.`;
       sonuc.classList.remove("d-none");
     }
     const sorguInp = document.getElementById("sorguKodInput");
@@ -1104,11 +1120,11 @@ if (form) {
 (async function baslat() {
   await buluttanCek();
   await gelenTrafigiIsle();
-  arayuzuCiz(true);
+  arayuzuTamCiz();
   roiSimulasyonu();
   await musteriTalebiOtomatikKontrol();
 
   if (document.getElementById("talepSorguSonuc")) {
-    setInterval(musteriTalebiOtomatikKontrol, 3000);
+    setInterval(musteriTalebiOtomatikKontrol, 2500);
   }
 })();
