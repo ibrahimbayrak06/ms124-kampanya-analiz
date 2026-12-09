@@ -1074,17 +1074,22 @@ function musteriCevapKutusunuGoster(bulunanListesi) {
   const frmSonucEl = document.getElementById("frmSonuc");
   if (!sonucEl || !Array.isArray(bulunanListesi) || bulunanListesi.length === 0) return;
 
-  sonucEl.querySelectorAll(":not([id^='musteriTalepKart_'])").forEach(el => el.remove());
+  Array.from(sonucEl.children).forEach(el => {
+    if (!el.id || !el.id.startsWith("musteriTalepKart_")) {
+      el.remove();
+    }
+  });
 
   bulunanListesi.forEach(bulunan => {
     const kod = String(bulunan.kod || "").toUpperCase();
     const mesajlar = talepMesajlariniAl(bulunan);
     const uzmanCevapVerdiMi = mesajlar.some(m => m.gonderen === "uzman") || Boolean(bulunan.cevap && String(bulunan.cevap).trim());
     const limitDoldu = mesajlar.length >= MAX_TALEP_MESAJ;
-    const mesajImza = JSON.stringify([bulunan.durum, uzmanCevapVerdiMi, mesajlar.map(m => m.id)]);
+    const mesajImza = JSON.stringify([bulunan.durum, uzmanCevapVerdiMi, limitDoldu, mesajlar.map(m => m.id)]);
 
     let kart = document.getElementById("musteriTalepKart_" + kod);
-    if (!kart) {
+    if (!kart || !document.getElementById("musteriMesajAlani_" + kod)) {
+      if (kart) kart.remove();
       const div = document.createElement("div");
       div.id = "musteriTalepKart_" + kod;
       div.className = "border rounded-3 p-3 bg-light mb-2";
@@ -1130,6 +1135,15 @@ function musteriCevapKutusunuGoster(bulunanListesi) {
       const formAlani = document.getElementById("musteriCevapFormAlani_" + kod);
       if (formAlani && uzmanCevapVerdiMi) {
         formAlani.classList.remove("d-none");
+      }
+      const inpEl = document.getElementById("musteriMesajInp_" + kod);
+      const btnEl = document.getElementById("musteriMesajBtn_" + kod);
+      if (inpEl && limitDoldu) {
+        inpEl.disabled = true;
+        inpEl.placeholder = "Mesaj sınırına ulaşıldı (50/50)";
+      }
+      if (btnEl && limitDoldu) {
+        btnEl.disabled = true;
       }
       const sayacEl = document.getElementById("musteriMesajSayac_" + kod);
       if (sayacEl) {
