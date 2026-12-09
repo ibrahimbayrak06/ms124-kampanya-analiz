@@ -1,6 +1,7 @@
 const VARSAYILAN_BULUT_URL = "https://ms124-kampanya-default-rtdb.europe-west1.firebasedatabase.app/";
 const BULUT_ANAHTAR = "ms124_bulut_url_v1";
 const YEREL_ANAHTAR = "ms124_panel_kayit_v5";
+const MUSTERI_SON_KOD_ANAHTAR = "ms124_musteri_son_talep_kodu_v1";
 const AKTIF_SITE_URL = "https://kampanyanaliz.netlify.app/";
 
 const baslangicVerisi = {
@@ -77,11 +78,10 @@ const baslangicVerisi = {
   ekstraDonusum: 0
 };
 
-try {
-  ["ms124_panel_kayit_v1", "ms124_panel_kayit_v2", "ms124_panel_kayit_v3", "ms124_panel_kayit_v4"].forEach(k => localStorage.removeItem(k));
-} catch (e) {}
-
 let veriDurumu = yerelOku();
+let sonCizilenImza = "";
+let sonGrafikImza = "";
+let sonMusteriCevapImza = "";
 let barGrafik = null;
 let pastaGrafik = null;
 
@@ -128,7 +128,8 @@ function veriyiBirlestir(gelen) {
   const bulutTalep = Array.isArray(gelen?.talepler) ? gelen.talepler : [];
 
   const talepHaritasi = new Map();
-  [...bulutTalep, ...(veriDurumu.talepler || [])].forEach(t => {
+  // Önce yerel kayıtları koy, sonra buluttan gelen güncel halini üzerine yaz (yönetici cevabı ezilmesin)
+  [...(veriDurumu.talepler || []), ...bulutTalep].forEach(t => {
     if (t && t.id) talepHaritasi.set(String(t.id), t);
   });
 
@@ -150,13 +151,15 @@ async function buluttanCek() {
   const taban = gecerliBulutTabani();
   if (!taban) return false;
   try {
-    const cevap = await fetch(taban + "/ms124_veri.json", { cache: "no-store" });
+    const cevap = await fetch(taban + "/ms124_veri.json?t=" + Date.now(), { cache: "no-store" });
     if (cevap.ok) {
       const gelen = await cevap.json();
       if (gelen && typeof gelen === "object") {
+        const oncekiImza = JSON.stringify(veriDurumu);
         veriDurumu = veriyiBirlestir(gelen);
-        localStorage.setItem(YEREL_ANAHTAR, JSON.stringify(veriDurumu));
-        return true;
+        const yeniImza = JSON.stringify(veriDurumu);
+        localStorage.setItem(YEREL_ANAHTAR, yeniImza);
+        return oncekiImza !== yeniImza;
       }
     }
   } catch (e) {}
@@ -261,6 +264,13 @@ function talepRozetRengi(durum) {
   return "bg-info text-dark";
 }
 
+function kullaniciYaziyorMu() {
+  const aktif = document.activeElement;
+  if (!aktif) return false;
+  const etiket = aktif.tagName;
+  return etiket === "INPUT" || etiket === "TEXTAREA" || etiket === "SELECT";
+}
+
 function talepleriCiz() {
   const liste = document.getElementById("talepListesi");
   const sayac = document.getElementById("talepSayacRozet");
@@ -300,8 +310,9 @@ function talepleriCiz() {
         <label class="form-label small fw-semibold mb-1">Uzman Cevabı / Teklif Metni</label>
         <div class="input-group input-group-sm">
           <input type="text" id="cevapInp_${t.id}" class="form-control bg-white" value="${(t.cevap || "").replace(/"/g, "&quot;")}" placeholder="Müşteriye göndereceğiniz cevabı veya teklifi yazın...">
-          <button type="button" class="btn btn-primary" onclick="talepCevapla('${t.id}')">Cevabı Kaydet</button>
+          <button type="button" id="cevapBtn_${t.id}" class="btn btn-primary" onclick="talepCevapla('${t.id}')">Cevabı Kaydet ve Gönder</button>
         </div>
+        ${t.cevapTarihi ? `<div class="form-text text-success">Son yanıt gönderimi: ${t.cevapTarihi}</div>` : ""}
       </div>
 
       <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 pt-2 border-top">
@@ -321,8 +332,14 @@ function talepleriCiz() {
 
 window.talepCevapla = async function(id) {
   const input = document.getElementById("cevapInp_" + id);
+  const btn = document.getElementById("cevapBtn_" + id);
   if (!input) return;
   const yeniCevap = input.value.trim();
+
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Gönderiliyor...";
+  }
 
   await buluttanCek();
   const guncelTalep = (veriDurumu.talepler || []).find(t => String(t.id) === String(id));
@@ -331,20 +348,23 @@ window.talepCevapla = async function(id) {
   guncelTalep.cevap = yeniCevap;
   guncelTalep.durum = yeniCevap ? "Teklif Yollandı" : "Görüşülüyor";
   guncelTalep.cevapTarihi = tarihSaat();
+
   await veriyiKaydet();
-  talepleriCiz();
+  sonCizilenImza = "";
+  arayuzuCiz(true);
 };
 
 window.talepSatisaDonustur = async function(id) {
   const kampSec = document.getElementById("gelirKamp_" + id);
   const tutarInp = document.getElementById("gelirTutar_" + id);
+  const tutar = Number(tutarInp ? tutarInp.value : 0) || 0;
+  const kampId = kampSec ? kampSec.value : "";
+
   await buluttanCek();
 
   const talep = (veriDurumu.talepler || []).find(t => String(t.id) === String(id));
   if (!talep) return;
 
-  const tutar = Number(tutarInp ? tutarInp.value : 0) || 0;
-  const kampId = kampSec ? kampSec.value : "";
   const kamp = veriDurumu.kampanyalar.find(k => String(k.id) === String(kampId)) || veriDurumu.kampanyalar[0];
 
   if (kamp && tutar > 0) {
@@ -365,18 +385,25 @@ window.talepSatisaDonustur = async function(id) {
 
   talep.durum = "Anlaşma / Satış";
   await veriyiKaydet();
-  arayuzuCiz();
+  sonCizilenImza = "";
+  arayuzuCiz(true);
 };
 
 window.talepSil = async function(id) {
   await buluttanCek();
   veriDurumu.talepler = (veriDurumu.talepler || []).filter(t => String(t.id) !== String(id));
   await veriyiKaydet();
-  talepleriCiz();
+  sonCizilenImza = "";
+  arayuzuCiz(true);
 };
 
-function arayuzuCiz() {
+function arayuzuCiz(zorla = false) {
   if (!document.getElementById("panelView")) return;
+
+  const filtre = document.getElementById("filtreKanal").value;
+  const mevcutImza = JSON.stringify({ veriDurumu, filtre, bulut: gecerliBulutTabani() });
+  if (!zorla && mevcutImza === sonCizilenImza) return;
+  sonCizilenImza = mevcutImza;
 
   const bulutInp = document.getElementById("inpBulutUrl");
   const bulutRozet = document.getElementById("bulutDurumRozet");
@@ -391,7 +418,6 @@ function arayuzuCiz() {
     }
   }
 
-  const filtre = document.getElementById("filtreKanal").value;
   const gosterilecek = filtre === "TUMU"
     ? veriDurumu.kampanyalar
     : veriDurumu.kampanyalar.filter(k => kanalEtiketi(k.kanal) === filtre);
@@ -478,6 +504,10 @@ function grafikleriGuncelle() {
   const gelirler = veriDurumu.kampanyalar.map(k => Number(k.gelir || 0));
   const tiklamalar = veriDurumu.kampanyalar.map(k => Number(k.tiklanma || 0));
 
+  const grafikImza = JSON.stringify({ etiketler, maliyetler, gelirler, tiklamalar });
+  if (grafikImza === sonGrafikImza) return;
+  sonGrafikImza = grafikImza;
+
   const ctx1 = document.getElementById("kanalGrafik");
   if (ctx1) {
     if (barGrafik) barGrafik.destroy();
@@ -490,7 +520,7 @@ function grafikleriGuncelle() {
           { label: "Gelir (TL)", data: gelirler, backgroundColor: "#198754" }
         ]
       },
-      options: { responsive: true, plugins: { legend: { position: "top" } } }
+      options: { animation: false, responsive: true, plugins: { legend: { position: "top" } } }
     });
   }
 
@@ -506,7 +536,7 @@ function grafikleriGuncelle() {
           backgroundColor: ["#0d6efd", "#0dcaf0", "#6f42c1", "#fd7e14", "#20c997", "#198754"]
         }]
       },
-      options: { responsive: true, plugins: { legend: { position: "bottom" } } }
+      options: { animation: false, responsive: true, plugins: { legend: { position: "bottom" } } }
     });
   }
 }
@@ -548,7 +578,8 @@ window.kampanyaSil = async function(id) {
   await buluttanCek();
   veriDurumu.kampanyalar = veriDurumu.kampanyalar.filter(k => k.id !== id);
   await veriyiKaydet();
-  arayuzuCiz();
+  sonCizilenImza = "";
+  arayuzuCiz(true);
 };
 
 function hiyerarsiCiz(gosterim, tiklanma, donusum) {
@@ -594,6 +625,50 @@ function roiSimulasyonu() {
   document.getElementById("outRoi").textContent = "%" + roi;
 }
 
+function musteriCevapKutusunuGoster(bulunan) {
+  const sonucEl = document.getElementById("talepSorguSonuc");
+  if (!sonucEl || !bulunan) return;
+
+  const cevapImza = `${bulunan.kod}|${bulunan.durum}|${bulunan.cevap}|${bulunan.cevapTarihi || ""}`;
+  if (cevapImza === sonMusteriCevapImza) return;
+  sonMusteriCevapImza = cevapImza;
+
+  sonucEl.innerHTML = `
+    <div class="border rounded-3 p-3 bg-light">
+      <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
+        <strong>${bulunan.kod} — ${bulunan.ad} (${bulunan.sirket})</strong>
+        <span class="badge ${talepRozetRengi(bulunan.durum)}">${bulunan.durum || "Yeni Talep"}</span>
+      </div>
+      <div class="text-muted mb-2">Hizmet: ${bulunan.hizmet} • Tarih: ${bulunan.tarih}</div>
+      <div class="p-2 bg-white border rounded ${bulunan.cevap ? "border-primary" : ""}">
+        <strong>Uzman Cevabı / Teklif:</strong>
+        <div class="mt-1 ${bulunan.cevap ? "text-dark fw-medium" : "text-muted"}">${bulunan.cevap ? bulunan.cevap : "Talebiniz inceleniyor, yanıt geldiğinde otomatik olarak burada görünecektir."}</div>
+      </div>
+    </div>
+  `;
+}
+
+async function musteriTalebiOtomatikKontrol() {
+  const sorguInp = document.getElementById("sorguKodInput");
+  const sonucEl = document.getElementById("talepSorguSonuc");
+  if (!sorguInp || !sonucEl) return;
+
+  let aktifKod = (sorguInp.value || "").trim().toUpperCase();
+  if (!aktifKod) {
+    try {
+      aktifKod = (localStorage.getItem(MUSTERI_SON_KOD_ANAHTAR) || "").trim().toUpperCase();
+      if (aktifKod) sorguInp.value = aktifKod;
+    } catch (e) {}
+  }
+  if (!aktifKod) return;
+
+  await buluttanCek();
+  const bulunan = (veriDurumu.talepler || []).find(t => String(t.kod || "").toUpperCase() === aktifKod);
+  if (bulunan) {
+    musteriCevapKutusunuGoster(bulunan);
+  }
+}
+
 if (document.getElementById("panelView")) {
   const btnBulutKaydet = document.getElementById("btnBulutKaydet");
   if (btnBulutKaydet) {
@@ -603,7 +678,8 @@ if (document.getElementById("panelView")) {
       localStorage.setItem(BULUT_ANAHTAR, temiz);
       await buluttanCek();
       await veriyiKaydet();
-      arayuzuCiz();
+      sonCizilenImza = "";
+      arayuzuCiz(true);
     });
   }
 
@@ -624,10 +700,11 @@ if (document.getElementById("panelView")) {
     veriDurumu.kampanyalar.unshift(yeni);
     await veriyiKaydet();
     this.reset();
-    arayuzuCiz();
+    sonCizilenImza = "";
+    arayuzuCiz(true);
   });
 
-  document.getElementById("filtreKanal").addEventListener("change", arayuzuCiz);
+  document.getElementById("filtreKanal").addEventListener("change", () => arayuzuCiz(true));
   document.getElementById("aracKampanyaSec").addEventListener("change", aracKodlariniUret);
 
   document.getElementById("btnKopyalaLink").addEventListener("click", function() {
@@ -640,7 +717,8 @@ if (document.getElementById("panelView")) {
 
   document.getElementById("btnYenile").addEventListener("click", async function() {
     await buluttanCek();
-    arayuzuCiz();
+    sonCizilenImza = "";
+    arayuzuCiz(true);
   });
 
   document.getElementById("btnCsv").addEventListener("click", function() {
@@ -665,9 +743,12 @@ if (document.getElementById("panelView")) {
 
   setInterval(async () => {
     if (!gecerliBulutTabani()) return;
-    const guncellendi = await buluttanCek();
-    if (guncellendi) arayuzuCiz();
-  }, 4000);
+    if (kullaniciYaziyorMu()) return; // Cevap veya form yazarken ekranı kesinlikle yenileme
+    const degisti = await buluttanCek();
+    if (degisti && !kullaniciYaziyorMu()) {
+      arayuzuCiz(false);
+    }
+  }, 5000);
 }
 
 document.querySelectorAll(".senaryo-btn").forEach(btn => {
@@ -690,24 +771,14 @@ if (btnTalepSorgula) {
       sonucEl.innerHTML = `<span class="text-danger">Lütfen geçerli bir talep kodu girin.</span>`;
       return;
     }
+    try { localStorage.setItem(MUSTERI_SON_KOD_ANAHTAR, kod); } catch (e) {}
     const bulunan = (veriDurumu.talepler || []).find(t => String(t.kod || "").toUpperCase() === kod);
     if (!bulunan) {
       sonucEl.innerHTML = `<span class="text-danger"><strong>${kod}</strong> koduna ait talep bulunamadı.</span>`;
       return;
     }
-    sonucEl.innerHTML = `
-      <div class="border rounded-3 p-3 bg-light">
-        <div class="d-flex flex-wrap justify-content-between gap-2 mb-1">
-          <strong>${bulunan.kod} — ${bulunan.ad} (${bulunan.sirket})</strong>
-          <span class="badge ${talepRozetRengi(bulunan.durum)}">${bulunan.durum || "Yeni Talep"}</span>
-        </div>
-        <div class="text-muted mb-2">Hizmet: ${bulunan.hizmet} • Tarih: ${bulunan.tarih}</div>
-        <div class="p-2 bg-white border rounded">
-          <strong>Uzman Cevabı / Teklif:</strong>
-          <div class="mt-1">${bulunan.cevap ? bulunan.cevap : "Talebiniz inceleniyor, en kısa sürede yanıtlanacaktır."}</div>
-        </div>
-      </div>
-    `;
+    sonMusteriCevapImza = "";
+    musteriCevapKutusunuGoster(bulunan);
   });
 }
 
@@ -730,7 +801,7 @@ if (form) {
     if (!Array.isArray(veriDurumu.talepler)) veriDurumu.talepler = [];
     if (!Array.isArray(veriDurumu.loglar)) veriDurumu.loglar = [];
 
-    veriDurumu.talepler.unshift({
+    const yeniTalep = {
       id: "tlp_" + Date.now(),
       kod,
       ad,
@@ -744,8 +815,9 @@ if (form) {
       tarih,
       cihaz,
       satisaIslendi: false
-    });
+    };
 
+    veriDurumu.talepler.unshift(yeniTalep);
     veriDurumu.ekstraDonusum = Number(veriDurumu.ekstraDonusum || 0) + 1;
     veriDurumu.loglar.unshift({
       tarih,
@@ -756,14 +828,17 @@ if (form) {
     });
 
     await veriyiKaydet();
+    try { localStorage.setItem(MUSTERI_SON_KOD_ANAHTAR, kod); } catch (e) {}
 
     const sonuc = document.getElementById("frmSonuc");
     if (sonuc) {
-      sonuc.innerHTML = `Talebiniz alındı! Talep Kodunuz: <strong>${kod}</strong>. Durumu ve yanıtı sayfadaki <em>Talep Sorgula</em> bölümünden takip edebilirsiniz.`;
+      sonuc.innerHTML = `Talebiniz alındı! Talep Kodunuz: <strong>${kod}</strong>. Cevap geldiğinde aşağıdaki <em>Talep Durumu ve Uzman Cevabı</em> kutusunda otomatik görünecektir.`;
       sonuc.classList.remove("d-none");
     }
     const sorguInp = document.getElementById("sorguKodInput");
     if (sorguInp) sorguInp.value = kod;
+    sonMusteriCevapImza = "";
+    musteriCevapKutusunuGoster(yeniTalep);
     this.reset();
   });
 }
@@ -771,6 +846,11 @@ if (form) {
 (async function baslat() {
   await buluttanCek();
   await gelenTrafigiIsle();
-  arayuzuCiz();
+  arayuzuCiz(true);
   roiSimulasyonu();
+  await musteriTalebiOtomatikKontrol();
+
+  if (document.getElementById("talepSorguSonuc")) {
+    setInterval(musteriTalebiOtomatikKontrol, 4000);
+  }
 })();
