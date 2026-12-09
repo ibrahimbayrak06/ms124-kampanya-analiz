@@ -1,211 +1,233 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
- <script>
-  (function() {
-    const rozetiSil = () => {
-      // Sayfadaki tüm sabit konumlu (fixed) veya Netlify etiketli katmanları tara
-      document.querySelectorAll('*').forEach(el => {
-        if (el.tagName === 'HTML' || el.tagName === 'BODY' || el.tagName === 'HEAD') return;
-        const stil = window.getComputedStyle(el);
-        const metin = (el.innerText || '') + (el.shadowRoot ? el.shadowRoot.innerHTML : '');
-        
-        // Netlify rozetini veya sağ altta sabit duran yabancı kutuyu yakala
-        if (
-          metin.includes('Powered by Netlify') ||
-          metin.includes('Build your own site with Netlify') ||
-          (el.id && el.id.toLowerCase().includes('netlify')) ||
-          (stil.position === 'fixed' && parseInt(stil.bottom) <= 30 && parseInt(stil.right) <= 30 && el.offsetWidth < 300)
-        ) {
-          el.remove();
-        }
-      });
-    };
-
-    // Sayfa yüklenirken ve sonrasında DOM'a sonradan eklenen her şeyi anında yakala
-    const gozlemci = new MutationObserver(rozetiSil);
-    document.addEventListener('DOMContentLoaded', () => {
-      rozetiSil();
-      gozlemci.observe(document.body, { childList: true, subtree: true });
-    });
-    setInterval(rozetiSil, 250);
-  })();
-</script>
-
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Kampanya Analiz | Dijital Reklam ve ROI Platformu</title>
+  <title>Kampanya Analiz | Performans Pazarlama ve ROI Yönetimi</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="stil.css">
   <style>
     body {
       background-color: #f8fafc;
-      color: #1e293b;
+      color: #0f172a;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     }
-    .navbar-brand { font-weight: 700; letter-spacing: -0.3px; }
-    .hero-bolum {
+    .hero-kutu {
       background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       color: #ffffff;
-      border-radius: 1rem;
+      border-radius: 1.1rem;
     }
-    .panel-kart {
-      border: 1px solid #e2e8f0;
+    .ozellik-kutu {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 0.85rem;
+    }
+    .kart-yuzey {
       background: #ffffff;
-      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+      border: 1px solid #e2e8f0;
+      border-radius: 0.95rem;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .adim-no {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #0d6efd;
+      color: #ffffff;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
     }
   </style>
 </head>
 <body>
 
-  <!-- Harici hedef yönlendirme ekranı -->
-  <div id="yonlendirmeEkrani" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-white d-flex flex-column justify-content-center align-items-center" style="z-index: 9999;">
+  <div id="yonlendirmeEkrani" class="d-none position-fixed top-0 start-0 w-100 h-100 bg-dark bg-opacity-90 text-white d-flex flex-column align-items-center justify-content-center" style="z-index: 9999;">
     <div class="spinner-border text-primary mb-3" role="status"></div>
-    <p id="yonlendirmeMesaj" class="fw-semibold text-secondary">Yönlendiriliyorsunuz...</p>
+    <div id="yonlendirmeMesaj" class="fw-semibold">Yönlendiriliyorsunuz...</div>
   </div>
 
-  <!-- Müşteri Üst Menüsü -->
   <nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top shadow-sm">
     <div class="container">
-      <a class="navbar-brand d-flex align-items-center gap-2" href="index.html">
+      <a class="navbar-brand fw-bold d-flex align-items-center gap-2" href="index.html">
         <i class="bi bi-graph-up-arrow text-primary"></i>
         <span>Kampanya Analiz</span>
       </a>
-      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#anaMenu">
+      <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#ustMenu">
         <span class="navbar-toggler-icon"></span>
       </button>
-      <div class="collapse navbar-collapse" id="anaMenu">
-        <ul class="navbar-nav ms-auto align-items-lg-center gap-2 mt-2 mt-lg-0">
-          <li class="nav-item">
-            <a class="nav-link text-white px-2" href="#hizmetlerBolum">Hizmetler</a>
-          </li>
-          <li class="nav-item">
-            <a class="nav-link text-white px-2" href="#roiSimBolum">ROI Hesaplayıcı</a>
-          </li>
-          <li class="nav-item">
-            <a class="btn btn-primary btn-sm px-3 fw-semibold" href="#basvuruBolum">Teklif Al</a>
+      <div class="collapse navbar-collapse justify-content-end" id="ustMenu">
+        <ul class="navbar-nav align-items-lg-center gap-lg-3">
+          <li class="nav-item"><a class="nav-link" href="#hizmetlerBolum">Hizmetler</a></li>
+          <li class="nav-item"><a class="nav-link" href="#roiBolum">ROI Hesaplayıcı</a></li>
+          <li class="nav-item"><a class="nav-link" href="#talepSorguBolum">Talep Sorgula</a></li>
+          <li class="nav-item"><a class="nav-link" href="#sssBolum">SSS</a></li>
+          <li class="nav-item mt-2 mt-lg-0">
+            <a href="#talepFormBolum" class="btn btn-primary btn-sm px-3 fw-semibold">Teklif Al</a>
           </li>
         </ul>
       </div>
     </div>
   </nav>
 
-  <!-- Müşteri Vitrini -->
-  <main id="vitrinView" class="container my-4 my-md-5">
+  <main class="container my-4 my-lg-5">
 
-    <section class="hero-bolum p-4 p-md-5 mb-4 shadow-sm">
-      <div class="row align-items-center g-4">
-        <div class="col-lg-8">
-          <span class="badge bg-primary-subtle text-primary-emphasis mb-2 px-3 py-2 rounded-pill">
-            Performans Pazarlaması & Dönüşüm Optimizasyonu
+    <section class="hero-kutu p-4 p-md-5 mb-5 shadow">
+      <div class="row g-4 align-items-center">
+        <div class="col-lg-7">
+          <span class="badge rounded-pill text-bg-primary mb-3 px-3 py-2">
+            Performans Pazarlaması &amp; Dönüşüm Optimizasyonu
           </span>
-          <h1 class="display-6 fw-bold mb-3">Reklam Bütçenizi Ölçülebilir Satış ve Net Kâra Dönüştürün</h1>
-          <p class="lead text-light opacity-75 mb-4">
+          <h1 class="display-6 fw-bold mb-3">
+            Reklam Bütçenizi Ölçülebilir Satış ve Net Kâra Dönüştürün
+          </h1>
+          <p class="text-light text-opacity-75 fs-6 mb-4">
             Google Ads arama ağı, sosyal medya ve çok kanallı dijital reklam kampanyalarınızı tek merkezden yönetiyor; tıklama başı maliyetlerinizi düşürürken yatırım getirinizi (ROI) anlık verilerle büyütüyoruz.
           </p>
           <div class="d-flex flex-wrap gap-2">
-            <a href="#basvuruBolum" class="btn btn-primary btn-lg px-4 fw-semibold">Ücretsiz Analiz Talep Et</a>
-            <a href="#roiSimBolum" class="btn btn-outline-light btn-lg px-4">Getiri Hesapla</a>
+            <a href="#talepFormBolum" class="btn btn-primary px-4 py-2 fw-semibold">Ücretsiz Analiz Talep Et</a>
+            <a href="#roiBolum" class="btn btn-outline-light px-4 py-2">Getiri Hesapla</a>
           </div>
         </div>
-        <div class="col-lg-4">
-          <div class="bg-white bg-opacity-10 border border-light border-opacity-25 rounded-4 p-4">
-            <div class="d-flex align-items-center gap-3 mb-3">
-              <i class="bi bi-bullseye fs-2 text-info"></i>
-              <div>
-                <div class="fw-bold">Hedef Odaklı Trafik</div>
-                <small class="text-light opacity-75">Doğru anahtar kelime ve kitle eşleşmesi</small>
-              </div>
+        <div class="col-lg-5">
+          <div class="d-flex flex-column gap-3">
+            <div class="ozellik-kutu p-3">
+              <div class="fw-bold mb-1"><i class="bi bi-bullseye text-info me-2"></i>Hedef Odaklı Trafik</div>
+              <div class="small text-light text-opacity-75">Doğru anahtar kelime ve kitle eşleşmesi</div>
             </div>
-            <div class="d-flex align-items-center gap-3 mb-3">
-              <i class="bi bi-bar-chart-line fs-2 text-warning"></i>
-              <div>
-                <div class="fw-bold">Şeffaf ROI Takibi</div>
-                <small class="text-light opacity-75">Kuruşu kuruşuna harcama ve gelir analizi</small>
-              </div>
+            <div class="ozellik-kutu p-3">
+              <div class="fw-bold mb-1"><i class="bi bi-bar-chart-line text-warning me-2"></i>Şeffaf ROI Takibi</div>
+              <div class="small text-light text-opacity-75">Kuruşu kuruşuna harcama ve gelir analizi</div>
             </div>
-            <div class="d-flex align-items-center gap-3">
-              <i class="bi bi-phone fs-2 text-success"></i>
-              <div>
-                <div class="fw-bold">Çok Kanallı Entegrasyon</div>
-                <small class="text-light opacity-75">Arama ağı, banner, video ve QR yönlendirme</small>
-              </div>
+            <div class="ozellik-kutu p-3">
+              <div class="fw-bold mb-1"><i class="bi bi-qr-code-scan text-success me-2"></i>Çok Kanallı Entegrasyon</div>
+              <div class="small text-light text-opacity-75">Arama ağı, banner, video ve QR yönlendirme</div>
             </div>
           </div>
         </div>
       </div>
     </section>
 
-    <section id="hizmetlerBolum" class="row g-3 mb-4">
-      <div class="col-md-4">
-        <div class="panel-kart p-4 h-100">
-          <div class="text-primary fs-3 mb-2"><i class="bi bi-google"></i></div>
-          <h5 class="fw-bold">Google Ads Yönetimi</h5>
-          <p class="text-muted small mb-0">Yüksek satın alma niyetine sahip arama sorgularında markanızı üst sıralara taşıyarak nitelikli müşteri talepleri oluşturuyoruz.</p>
+    <section id="hizmetlerBolum" class="mb-5">
+      <div class="row g-4">
+        <div class="col-md-4">
+          <div class="kart-yuzey p-4 h-100">
+            <div class="fs-3 text-primary mb-2"><i class="bi bi-google"></i></div>
+            <h5 class="fw-bold">Google Ads Yönetimi</h5>
+            <p class="text-muted small mb-0">
+              Yüksek satın alma niyetine sahip arama sorgularında markanızı üst sıralara taşıyarak nitelikli müşteri talepleri oluşturuyoruz.
+            </p>
+          </div>
         </div>
-      </div>
-      <div class="col-md-4">
-        <div class="panel-kart p-4 h-100">
-          <div class="text-success fs-3 mb-2"><i class="bi bi-funnel"></i></div>
-          <h5 class="fw-bold">Dönüşüm Hunisi Optimizasyonu</h5>
-          <p class="text-muted small mb-0">Ziyaretçilerin reklama tıkladığı andan form doldurma ve satın alma aşamasına kadar geçen tüm adımları iyileştiriyoruz.</p>
+        <div class="col-md-4">
+          <div class="kart-yuzey p-4 h-100">
+            <div class="fs-3 text-success mb-2"><i class="bi bi-funnel-fill"></i></div>
+            <h5 class="fw-bold">Dönüşüm Hunisi Optimizasyonu</h5>
+            <p class="text-muted small mb-0">
+              Ziyaretçilerin reklama tıkladığı andan form doldurma ve satın alma aşamasına kadar geçen tüm adımları iyileştiriyoruz.
+            </p>
+          </div>
         </div>
-      </div>
-      <div class="col-md-4">
-        <div class="panel-kart p-4 h-100">
-          <div class="text-warning fs-3 mb-2"><i class="bi bi-qr-code-scan"></i></div>
-          <h5 class="fw-bold">UTM & QR Kampanya Ölçümü</h5>
-          <p class="text-muted small mb-0">Dijital mecraların yanı sıra basılı katalog ve saha materyallerinden gelen ziyaretleri özel takip bağlantılarıyla raporluyoruz.</p>
+        <div class="col-md-4">
+          <div class="kart-yuzey p-4 h-100">
+            <div class="fs-3 text-warning mb-2"><i class="bi bi-qr-code"></i></div>
+            <h5 class="fw-bold">UTM &amp; QR Kampanya Ölçümü</h5>
+            <p class="text-muted small mb-0">
+              Dijital mecraların yanı sıra basılı katalog ve saha materyallerinden gelen ziyaretleri özel takip bağlantılarıyla raporluyoruz.
+            </p>
+          </div>
         </div>
       </div>
     </section>
 
-    <section class="row g-4 align-items-stretch">
-      <div class="col-lg-6" id="roiSimBolum">
-        <div class="panel-kart p-4 h-100">
-          <h4 class="fw-bold mb-1">Reklam Bütçesi & ROI Simülatörü</h4>
+    <section class="kart-yuzey p-4 mb-5">
+      <h5 class="fw-bold mb-3">Nasıl Çalışır?</h5>
+      <div class="row g-3">
+        <div class="col-md-4 d-flex gap-3">
+          <span class="adim-no flex-shrink-0">1</span>
+          <div>
+            <div class="fw-bold small">Analiz Talebi &amp; Bütçe İnceleme</div>
+            <div class="text-muted small">Hedefinizi, aylık bütçenizi ve ortalama sepet/satış değerinizi değerlendiriyoruz.</div>
+          </div>
+        </div>
+        <div class="col-md-4 d-flex gap-3">
+          <span class="adim-no flex-shrink-0">2</span>
+          <div>
+            <div class="fw-bold small">Kampanya &amp; Teklif Planı</div>
+            <div class="text-muted small">Size özel reklam kanalı, tahmini CPC/dönüşüm planı ve teklifimizi iletiyoruz.</div>
+          </div>
+        </div>
+        <div class="col-md-4 d-flex gap-3">
+          <span class="adim-no flex-shrink-0">3</span>
+          <div>
+            <div class="fw-bold small">Yayın, Dönüşüm &amp; Net ROI</div>
+            <div class="text-muted small">Gelen talepleri ve satış dönüşümlerini şeffaf şekilde takip edip bütçeyi büyütüyoruz.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="roiBolum" class="row g-4 mb-5">
+      <div class="col-lg-6">
+        <div class="kart-yuzey p-4 h-100">
+          <h4 class="fw-bold mb-1">Reklam Bütçesi &amp; ROI Simülatörü</h4>
           <p class="text-muted small mb-3">Planladığınız reklam bütçesine göre tahmini tıklama, satış ve yatırım getirinizi hesaplayın.</p>
+
+          <div class="d-flex flex-wrap gap-2 mb-3">
+            <button type="button" class="btn btn-outline-secondary btn-sm senaryo-btn" data-butce="1500" data-cpc="3.5" data-cr="3.5" data-sepet="400">
+              Başlangıç (1.500 TL)
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm senaryo-btn" data-butce="5000" data-cpc="4.2" data-cr="4.0" data-sepet="850">
+              Büyüme (5.000 TL)
+            </button>
+            <button type="button" class="btn btn-outline-secondary btn-sm senaryo-btn" data-butce="15000" data-cpc="5.0" data-cr="4.5" data-sepet="1500">
+              Ölçekleme (15.000 TL)
+            </button>
+          </div>
+
           <div class="row g-3 mb-4">
             <div class="col-6">
               <label class="form-label small fw-semibold">Aylık Bütçe (TL)</label>
-              <input type="number" id="simButce" class="form-control" value="1500" min="0">
+              <input type="number" id="simButce" class="form-control" value="1500" min="0" step="50">
             </div>
             <div class="col-6">
               <label class="form-label small fw-semibold">Tahmini CPC (TL)</label>
-              <input type="number" id="simCpc" class="form-control" value="3.5" step="0.1" min="0.1">
+              <input type="number" id="simCpc" class="form-control" value="3.5" min="0.1" step="0.1">
             </div>
             <div class="col-6">
               <label class="form-label small fw-semibold">Dönüşüm Oranı (%)</label>
-              <input type="number" id="simCr" class="form-control" value="3.5" step="0.1" min="0">
+              <input type="number" id="simCr" class="form-control" value="3.5" min="0" step="0.1">
             </div>
             <div class="col-6">
               <label class="form-label small fw-semibold">Ortalama Sepet (TL)</label>
-              <input type="number" id="simSepet" class="form-control" value="400" min="0">
+              <input type="number" id="simSepet" class="form-control" value="400" min="0" step="10">
             </div>
           </div>
-          <div class="row g-2 text-center">
+
+          <div class="row g-3">
             <div class="col-6">
-              <div class="p-3 rounded-3 bg-light border">
+              <div class="border rounded-3 p-3 text-center bg-light">
                 <div class="small text-muted">Tahmini Tıklama</div>
                 <div class="fs-4 fw-bold" id="outTiklama">429</div>
               </div>
             </div>
             <div class="col-6">
-              <div class="p-3 rounded-3 bg-light border">
+              <div class="border rounded-3 p-3 text-center bg-light">
                 <div class="small text-muted">Tahmini Satış</div>
                 <div class="fs-4 fw-bold" id="outSatis">15</div>
               </div>
             </div>
             <div class="col-6">
-              <div class="p-3 rounded-3 bg-light border">
+              <div class="border rounded-3 p-3 text-center bg-light">
                 <div class="small text-muted">Tahmini Gelir</div>
                 <div class="fs-4 fw-bold text-primary" id="outCiro">6.000 TL</div>
               </div>
             </div>
             <div class="col-6">
-              <div class="p-3 rounded-3 bg-success-subtle border border-success-subtle">
-                <div class="small text-success-emphasis">Beklenen ROI</div>
+              <div class="border rounded-3 p-3 text-center bg-success-subtle">
+                <div class="small text-success fw-semibold">Beklenen ROI</div>
                 <div class="fs-4 fw-bold text-success" id="outRoi">%300.0</div>
               </div>
             </div>
@@ -213,35 +235,111 @@
         </div>
       </div>
 
-      <div class="col-lg-6" id="basvuruBolum">
-        <div class="panel-kart p-4 h-100 d-flex flex-column justify-content-between">
-          <div>
-            <h4 class="fw-bold mb-1">Ücretsiz Kampanya Analizi Başvurusu</h4>
-            <p class="text-muted small mb-3">İşletmenize özel reklam stratejisi ve maliyet analizi için bilgilerinizi bırakın.</p>
-            <div id="frmSonuc" class="alert alert-success d-none py-2 small"></div>
-            <form id="donusumForm">
-              <div class="mb-3">
-                <label class="form-label small fw-semibold">Adınız Soyadınız</label>
-                <input type="text" id="frmAd" class="form-control" placeholder="Örn: Ahmet Yılmaz" required>
-              </div>
-              <div class="mb-3">
-                <label class="form-label small fw-semibold">İşletme / Marka Adı</label>
+      <div id="talepFormBolum" class="col-lg-6">
+        <div class="kart-yuzey p-4 h-100">
+          <h4 class="fw-bold mb-1">Ücretsiz Kampanya Analizi Başvurusu</h4>
+          <p class="text-muted small mb-3">İşletmenize özel reklam stratejisi, teklif ve maliyet analizi için bilgilerinizi bırakın.</p>
+
+          <form id="donusumForm" class="d-flex flex-column gap-3">
+            <div>
+              <label class="form-label small fw-semibold mb-1">Adınız Soyadınız</label>
+              <input type="text" id="frmAd" class="form-control" placeholder="Örn: Ahmet Yılmaz" required>
+            </div>
+            <div class="row g-2">
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold mb-1">İşletme / Marka Adı</label>
                 <input type="text" id="frmSirket" class="form-control" placeholder="Örn: Yılmaz Ticaret" required>
               </div>
-              <div class="mb-4">
-                <label class="form-label small fw-semibold">İlgilendiğiniz Hizmet</label>
+              <div class="col-sm-6">
+                <label class="form-label small fw-semibold mb-1">Telefon veya E-posta</label>
+                <input type="text" id="frmIletisim" class="form-control" placeholder="05xx... veya mail@firma.com" required>
+              </div>
+            </div>
+            <div class="row g-2">
+              <div class="col-sm-7">
+                <label class="form-label small fw-semibold mb-1">İlgilendiğiniz Hizmet</label>
                 <select id="frmHizmet" class="form-select">
                   <option value="Google Ads Kampanya Yönetimi">Google Ads Kampanya Yönetimi</option>
-                  <option value="Çok Kanallı Performans ve ROI Analizi">Çok Kanallı Performans ve ROI Analizi</option>
-                  <option value="Dönüşüm Hunisi Optimizasyonu">Dönüşüm Hunisi Optimizasyonu</option>
+                  <option value="Dönüşüm Hunisi & ROI Optimizasyonu">Dönüşüm Hunisi &amp; ROI Optimizasyonu</option>
+                  <option value="UTM / QR & Çok Kanallı Reklam Takibi">UTM / QR &amp; Çok Kanallı Reklam Takibi</option>
+                  <option value="Komple Performans Pazarlama Danışmanlığı">Komple Performans Pazarlama Danışmanlığı</option>
                 </select>
               </div>
-              <button type="submit" class="btn btn-dark w-100 py-2 fw-semibold">Analiz Talebi Gönder</button>
-            </form>
-          </div>
-          <div class="mt-3 pt-3 border-top d-flex justify-content-between text-muted small">
-            <span><i class="bi bi-shield-check text-success me-1"></i>24 saat içinde geri dönüş</span>
+              <div class="col-sm-5">
+                <label class="form-label small fw-semibold mb-1">Tahmini Bütçe (TL)</label>
+                <input type="number" id="frmButce" class="form-control" placeholder="Örn: 5000" min="0" step="100">
+              </div>
+            </div>
+            <div>
+              <label class="form-label small fw-semibold mb-1">Hedefiniz / Kısa Not</label>
+              <textarea id="frmNot" class="form-control" rows="2" placeholder="Satış artışı, form başvurusu veya mevcut reklam sorunu..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-dark py-2 fw-semibold">Analiz Talebi Gönder</button>
+          </form>
+
+          <div id="frmSonuc" class="alert alert-success mt-3 mb-0 d-none small"></div>
+
+          <div class="d-flex justify-content-between text-muted small mt-3 pt-2 border-top">
+            <span><i class="bi bi-clock text-success me-1"></i>24 saat içinde geri dönüş</span>
             <span><i class="bi bi-check2-circle text-primary me-1"></i>Ücretsiz ön değerlendirme</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="talepSorguBolum" class="kart-yuzey p-4 mb-5">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div>
+          <h5 class="fw-bold mb-1">Talep Durumu ve Uzman Cevabı Sorgula</h5>
+          <p class="text-muted small mb-0">Gönderdiğiniz analiz talebinin durumunu ve size iletilen teklif/cevabı buradan takip edebilirsiniz.</p>
+        </div>
+        <div class="d-flex gap-2">
+          <input type="text" id="sorguKodInput" class="form-control form-control-sm" placeholder="Talep Kodu (Örn: TLP-1042)" style="width: 190px;">
+          <button type="button" id="btnTalepSorgula" class="btn btn-primary btn-sm px-3">Sorgula</button>
+        </div>
+      </div>
+      <div id="talepSorguSonuc" class="small text-muted">
+        Talep gönderdiğinizde oluşan kodu girerek durumu ve yanıtı görüntüleyebilirsiniz.
+      </div>
+    </section>
+
+    <section id="sssBolum" class="kart-yuzey p-4 mb-4">
+      <h5 class="fw-bold mb-3">Sıkça Sorulan Sorular</h5>
+      <div class="accordion accordion-flush" id="sssAkordiyon">
+        <div class="accordion-item">
+          <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#sss1">
+              Analiz talebi gönderdikten sonra süreç nasıl işliyor?
+            </button>
+          </h2>
+          <div id="sss1" class="accordion-collapse collapse" data-bs-parent="#sssAkordiyon">
+            <div class="accordion-body small text-muted">
+              Talebiniz panelimize düşer; hizmet türüne ve tahmini bütçenize göre kampanya kurgusu ve teklif hazırlanarak tarafınıza dönüş yapılır.
+            </div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#sss2">
+              Hangi reklam kanalları ve metrikler ölçülüyor?
+            </button>
+          </h2>
+          <div id="sss2" class="accordion-collapse collapse" data-bs-parent="#sssAkordiyon">
+            <div class="accordion-body small text-muted">
+              Google Ads, banner, text link, video, QR kod ve satış ortaklığı kanallarında gösterim, tıklama, CTR, CPC, maliyet, gelir, dönüşüm ve Net ROI takip edilir.
+            </div>
+          </div>
+        </div>
+        <div class="accordion-item">
+          <h2 class="accordion-header">
+            <button class="accordion-button collapsed fw-semibold" type="button" data-bs-toggle="collapse" data-bs-target="#sss3">
+              Kendi bütçemle reklam verebilir miyim?
+            </button>
+          </h2>
+          <div id="sss3" class="accordion-collapse collapse" data-bs-parent="#sssAkordiyon">
+            <div class="accordion-body small text-muted">
+              Evet, reklam bütçenizi dilediğiniz tutarda planlayabilir ve ROI simülatörü üzerinden tahmini dönüşüm etkisini önceden görebilirsiniz.
+            </div>
           </div>
         </div>
       </div>
@@ -249,13 +347,18 @@
 
   </main>
 
-  <footer class="border-top bg-white py-3 mt-5">
-    <div class="container text-center text-muted small">
-      © 2026 Kampanya Analiz — Dijital Performans ve ROI Ölçümleme Platformu
+  <footer class="border-top bg-white py-4 mt-4">
+    <div class="container d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+      <div>© 2026 Kampanya Analiz — Performans Pazarlama ve Dönüşüm Takip Platformu</div>
+      <div class="d-flex gap-3">
+        <a href="#hizmetlerBolum" class="text-decoration-none text-muted">Hizmetler</a>
+        <a href="#roiBolum" class="text-decoration-none text-muted">ROI Hesaplayıcı</a>
+        <a href="#talepFormBolum" class="text-decoration-none text-muted">Başvuru</a>
+      </div>
     </div>
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
-  <script src="uygulama.js?v=2"></script>
+  <script src="uygulama.js?v=5"></script>
 </body>
 </html>
