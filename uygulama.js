@@ -3,7 +3,7 @@ const BULUT_ANAHTAR = "ms124_bulut_url_v1";
 const YEREL_ANAHTAR = "ms124_panel_kayit_v7";
 const MUSTERI_SON_KOD_ANAHTAR = "ms124_musteri_son_talep_kodu_v1";
 const MUSTERI_KOD_LISTESI_ANAHTAR = "ms124_musteri_kodlari_v1";
-const AKTIF_SITE_URL = "https://ms124-kampanya.web.app/";
+const AKTIF_SITE_URL = "https://kampanyanaliz.vercel.app/";
 const MAX_TALEP_MESAJ = 50;
 
 const baslangicVerisi = {
